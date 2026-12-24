@@ -1,0 +1,243 @@
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { Theme, ThemeChoice } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Button, ScrollThumb } from "controls.slint";
+import { Callout, ToolView } from "items.slint";
+import { Chooser, Home, Navigation, Search } from "menu.slint";
+import { SettingsPage } from "settings.slint";
+import { Options, Shell, ToolGroup, ToolLink } from "shell.slint";
+import { App, Arrangement, CellData, ItemData, Kind, RowData, SectionData, Tone } from "types.slint";
+
+export { App, Arrangement, CellData, ItemData, Kind, Options, RowData, SectionData, Shell, Theme, ThemeChoice, Tone, ToolGroup, ToolLink }
+
+component Fact inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    Text { width: 110px; text: root.name; color: Theme.muted; font-size: Theme.font; }
+    Text { text: root.value; color: Theme.text; font-size: Theme.mono-font; font-family: Theme.mono; }
+}
+
+component About inherits VerticalLayout {
+    spacing: Theme.gap;
+    alignment: start;
+    HorizontalLayout {
+        alignment: start;
+        Text {
+            max-width: 560px;
+            text: "Herramientas de programador que funcionan sin conexión. Lo que escribes no sale del dispositivo ni se guarda. Las excepciones son «Descargar video» y las herramientas de «Red», que se conectan solo cuando lo pides. «Encender un equipo» recuerda los equipos hasta que los olvidas.";
+            color: Theme.text;
+            font-size: Theme.font;
+            wrap: word-wrap;
+        }
+    }
+    VerticalLayout {
+        spacing: 4px;
+        Fact { name: "Versión"; value: Shell.version; }
+        Fact { name: "Plataforma"; value: Shell.platform; }
+    }
+    HorizontalLayout {
+        alignment: start;
+        Text {
+            max-width: 560px;
+            text: "Está hecha con Slint, telluride-rs, sql-formatter, quicktype y otras bibliotecas libres. Sus licencias van en el archivo LICENCIAS.txt que acompaña a la aplicación.";
+            color: Theme.muted;
+            font-size: Theme.font;
+            wrap: word-wrap;
+        }
+    }
+    HorizontalLayout {
+        alignment: start;
+        AboutSlint { width: 280px; height: 110px; }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Tools Slint";
+    icon: @image-url("../assets/icon.png");
+    preferred-width: 1100px;
+    preferred-height: 740px;
+    min-width: 320px;
+    min-height: 320px;
+    background: Theme.bg;
+    default-font-size: Theme.font;
+
+    property <bool> narrow: self.width <= 760px;
+    property <length> margin: narrow ? 12px : 20px;
+    /// Width for the content of the page. Calculated here because the sizes below depend on it.
+    property <length> page-width: self.width - (narrow ? 0px : 216px) - 2 * margin - self.safe-area-insets.left - self.safe-area-insets.right;
+    property <length> top: self.safe-area-insets.top;
+    property <length> bottom: max(self.safe-area-insets.bottom, self.virtual-keyboard-size.height > 0px ? self.height - self.virtual-keyboard-position.y : 0px);
+
+    /// The std widgets, such as the scroll bars, follow the manual choice too.
+    property <ThemeChoice> choice: Theme.choice;
+    changed choice => { root.apply-theme(); }
+    init => { root.apply-theme(); }
+    function apply-theme() {
+        Palette.color-scheme = Theme.choice == ThemeChoice.dark ? ColorScheme.dark : Theme.choice == ThemeChoice.light ? ColorScheme.light : ColorScheme.unknown;
+    }
+
+    /// Takes the keyboard when nothing else has it, or the shortcuts would not work.
+    public function take-focus() {
+        // On a phone, the search would open the keyboard over the list.
+        if (Shell.route == "" && !Theme.touch) {
+            Shell.home-focus += 1;
+        } else {
+            scope.focus();
+        }
+    }
+
+    scope := FocusScope {
+        capture-key-pressed(event) => {
+            if (event.text == Key.Back) {
+                return Shell.back() ? accept : reject;
+            }
+            if (event.text == Key.Escape && (Shell.palette || Shell.drawer || Shell.chooser)) {
+                Shell.back();
+                return accept;
+            }
+            if (!Shell.chooser && (event.modifiers.control || event.modifiers.meta) && !event.modifiers.shift && !event.modifiers.alt && (event.text == "k" || event.text == "K")) {
+                Shell.open-palette();
+                return accept;
+            }
+            reject
+        }
+
+        HorizontalLayout {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            padding-top: root.top;
+            padding-left: root.safe-area-insets.left;
+            padding-right: root.safe-area-insets.right;
+            padding-bottom: root.bottom;
+
+            if !root.narrow: Navigation { width: 216px; }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Rectangle {
+                    height: bar.preferred-height;
+                    vertical-stretch: 0;
+                    bar := HorizontalLayout {
+                        padding: root.narrow ? 6px : 10px;
+                        padding-left: root.narrow ? 8px : 20px;
+                        padding-right: root.narrow ? 8px : 16px;
+                        spacing: 6px;
+                        if root.narrow: Button {
+                            ghost: true;
+                            icon: "menu";
+                            width: 40px;
+                            control-height: 40px;
+                            description: "Abrir menú";
+                            clicked => { Shell.open-drawer(); }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            text: Shell.title;
+                            color: Theme.text;
+                            font-size: root.narrow ? 17px : 20px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        // The start page has its own.
+                        if Shell.route != "": VerticalLayout {
+                            alignment: center;
+                            Button {
+                                ghost: root.narrow;
+                                icon: "search";
+                                text: root.narrow ? "" : "Buscar   Ctrl K";
+                                ink: root.narrow ? Theme.text : Theme.muted;
+                                control-height: root.narrow ? 40px : 34px;
+                                width: root.narrow ? 40px : self.preferred-width;
+                                description: "Buscar herramienta";
+                                clicked => { Shell.open-palette(); }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Button {
+                                ghost: true;
+                                width: 38px;
+                                control-height: root.narrow ? 40px : 34px;
+                                icon: Theme.choice == ThemeChoice.system ? "system" : Theme.choice == ThemeChoice.light ? "light" : "dark";
+                                description: "Tema " + (Theme.choice == ThemeChoice.system ? "del sistema" : Theme.choice == ThemeChoice.light ? "claro" : "oscuro") + ". Cambiar";
+                                clicked => { Shell.cycle-theme(); }
+                            }
+                        }
+                    }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                }
+
+                if Shell.alarm != "": Rectangle {
+                    background: Theme.danger;
+                    accessible-role: text;
+                    accessible-label: Shell.alarm;
+                    HorizontalLayout {
+                        padding: 8px;
+                        padding-left: 20px;
+                        spacing: 8px;
+                        Text { horizontal-stretch: 1; text: Shell.alarm; color: Theme.bg; font-weight: 600; font-size: Theme.font; vertical-alignment: center; wrap: word-wrap; }
+                        if Shell.alarm-tool != Shell.route: Button { text: "Ver"; clicked => { Shell.go(Shell.alarm-tool); } }
+                        Button { text: "Detener"; clicked => { Shell.dismiss-alarm(); } }
+                    }
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    clip: true;
+                    page := Flickable {
+                        mouse-drag-pan-enabled: false;
+                        content-width: self.width;
+                        content-height: max(self.height, content.preferred-height);
+                        property <int> serial: Shell.page-serial;
+                        changed serial => { self.content-y = 0px; }
+                        // What got shorter must not stay out of sight above.
+                        changed content-height => { self.content-y = max(self.content-y, min(0px, self.height - self.content-height)); }
+                        content := VerticalLayout {
+                            alignment: start;
+                            padding: root.margin;
+                            padding-top: root.narrow ? 12px : 16px;
+                            padding-bottom: 30px;
+                            if Shell.route == "": Home { available: root.page-width; }
+                            if Shell.route == "about": About { }
+                            if Shell.route == "settings": SettingsPage { available: root.page-width; }
+                            if Shell.route != "" && Shell.route != "about" && Shell.route != "settings": ToolView { available: root.page-width; sections: Shell.sections; }
+                        }
+                    }
+                    ScrollThumb {
+                        x: parent.width - self.width;
+                        width: 10px;
+                        height: parent.height;
+                        content: page.content-height;
+                        visible-size: page.height;
+                        offset <=> page.content-y;
+                    }
+                }
+            }
+        }
+
+        if root.narrow && Shell.drawer: Rectangle {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            background: Theme.backdrop;
+            TouchArea { clicked => { Shell.back(); } }
+            Rectangle {
+                x: 0px;
+                width: min(280px, parent.width * 0.84);
+                background: Theme.sunken;
+                Navigation {
+                    y: root.top;
+                    height: parent.height - root.top - root.bottom;
+                }
+            }
+        }
+
+        if Shell.palette: Search { x: 0px; y: 0px; width: root.width; height: root.height; }
+        if Shell.chooser: Chooser { x: 0px; y: 0px; width: root.width; height: root.height; }
+    }
+}

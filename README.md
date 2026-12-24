@@ -1,0 +1,142 @@
+# Tools Slint
+
+Caja de herramientas para programador, nativa, para Linux, Windows y Android. Tiene 55
+herramientas: las 34 de [la versión en Tauri](../tools-tauri), 9 para archivos, PDF e imágenes, 8 de red y 4 más para video, audio y el texto de una imagen, con mucha menos memoria.
+Funciona sin conexión salvo para descargar videos y las herramientas de red, que se conectan solo cuando lo pides. No guarda
+lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los equipos que enciendes, hasta que los olvides.
+
+- **Datos:** JSON Pretty; conversión entre JSON, YAML, TOML, XML y CSV; tipos a partir de un JSON; JSONPath; validador de YAML; formato de SQL, XML y HTML.
+- **Texto:** comparador, mayúsculas y estilos, ordenar líneas, slug, y vista previa y tablas de Markdown.
+- **Codificación:** Base64, URL, escape para JSON, SQL y shell, texto/hex/binario, entidades HTML, escapes Unicode, y Base32 y Base58.
+- **Archivos:** unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); y cambiar el nombre de muchos archivos (solo en Linux y Windows).
+- **Imágenes y video:** comprimir, cambiar de tamaño y convertir (JPEG, PNG, WebP; lee también GIF, BMP, TIFF, ICO y SVG, y HEIC en Android), ver o quitar los metadatos sin tocar los píxeles, leer el texto de una imagen, y descargar un video público o una lista de YouTube y otros sitios, o solo su audio. De tus videos: hacer un GIF, recortarlos y sacar su audio en MP3 o M4A.
+- **Web:** códigos HTTP, cURL a código y User-Agent.
+- **Red:** enviar archivos y texto entre el PC y el teléfono, IP local y pública, dispositivos de la red, cliente HTTP, consulta DNS, ping y traceroute (este solo en Linux y Windows), probar puertos, encender un equipo (Wake-on-LAN) y calculadora IP/CIDR.
+- **DevOps:** Secrets de Kubernetes, `.env` y ConfigMap, `docker run` a Compose y chmod.
+- **Conversores y tiempo:** bases numéricas, tamaños en bytes, reloj mundial, cronómetro y temporizador.
+
+Está hecha con Rust y [Slint](https://slint.dev). El diseño y las mediciones están en [PLAN.md](PLAN.md).
+
+## Desarrollo
+
+Hace falta Rust estable 1.99 o posterior. En Debian o Ubuntu, además:
+
+```sh
+sudo apt install build-essential cmake pkg-config libfontconfig-dev
+```
+
+```sh
+cargo run -p tools-slint                    # abre la app
+cargo run -p tools-slint -- base64          # abre una herramienta directamente
+cargo run -p tools-slint -- --hidden        # empieza oculta en la bandeja
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+```
+
+La interfaz se prueba con los scripts de [scripts/ui-tests](scripts/ui-tests/README.md).
+
+## Compilar
+
+| Sistema | Orden | Resultado |
+|---|---|---|
+| Linux | `scripts/linux.sh` | `target/linux/tools-slint_VERSION_amd64.deb` |
+| Windows, desde Linux | `scripts/windows.sh` | `target/windows/tools-slint_VERSION_x64-setup.exe` y `…_x64-portable.zip` |
+| Android | `scripts/android.sh arm64` | `target/android/tools-slint_VERSION_arm64.apk` |
+
+- **Linux**: con `pip install cargo-zigbuild ziglang` en el `PATH`, el `.deb` funciona desde glibc 2.35 (Ubuntu 22.04, Debian 12). Sin él, solo en sistemas tan nuevos como este. `Depends` se calcula del programa.
+- **Windows** necesita `cargo-xwin`, `makensis`, el target `x86_64-pc-windows-msvc`, y clang con lld, que toma del NDK de Android si no están en el sistema.
+- **Android** necesita Android Studio o un JDK 17 a 21, el SDK con `platforms;android-37.0`, `build-tools` y `ndk;30.0.16248370`, y el target `aarch64-linux-android`. `scripts/android-env.sh` define las variables. El APK sale firmado con la clave de depuración: sirve para instalarlo a mano, no para una tienda. Para el emulador, usa `x86_64` en lugar de `arm64`.
+- Los tres guardan `target/LICENCIAS.txt` dentro del paquete y se detienen si una biblioteca tiene una licencia que no se puede usar aquí.
+
+`.github/workflows/slint.yml` hace lo mismo al subir un tag `slint-v*` o al lanzarlo a mano.
+
+## Agregar una herramienta
+
+1. Crea `core/src/tools/<id>.rs` con `pub fn show(ui: &mut Ui)` y sus pruebas. La función se ejecuta otra vez después de cada cambio: lee sus controles, calcula y describe la pantalla. No conoce Slint. Para probarla, `Driver` maneja los controles sin ventana.
+2. Agrega su entrada en `core/src/registry.rs`.
+
+Los controles que existen están en `core/src/ui.rs`; se dibujan en `app/ui/items.slint`.
+
+## Integración con el sistema
+
+**En Linux y Windows**, con sus opciones en «Ajustes»:
+
+- **Una sola ventana** por usuario. Abrirla otra vez trae al frente la que ya está, con la herramienta que se pida: `tools-slint base64`.
+- **Sugerencia del portapapeles.** En la página de inicio propone una herramienta para lo que copiaste. Solo mira el principio del texto cuando esa página está delante, y no lo muestra, ni lo guarda, ni mira lo que un gestor de contraseñas marca como secreto.
+- **Atajo global**, Ctrl+Mayús+Espacio: trae la ventana, lista para buscar. Viene apagado, y solo funciona mientras Tools está abierta o en la bandeja. En Wayland el sistema pregunta y decide las teclas, y necesita que esté instalado `tools-slint.desktop` (lo hace el `.deb`).
+- **Seguir en la bandeja al cerrar** e **Iniciar con el sistema** vienen apagados también. Si el escritorio no tiene bandeja, o desaparece, la ventana se muestra: nunca queda abierta sin que se vea.
+
+**En Android**, «Compartir → Tools» desde otra app recibe textos, enlaces y archivos, uno o varios. Un enlace de video abre
+«Descargar video» sin empezar la descarga; con lo demás se elige la herramienta en una lista corta. La herramienta que estaba abierta
+sigue como estaba al volver atrás. En la página de inicio, «Pegar y detectar» hace lo mismo con el portapapeles.
+
+Qué herramientas sirven para un contenido lo decide `core/src/detect.rs`. Al agregar una herramienta que recibe algo reconocible,
+agrégala ahí con su prueba.
+
+## Herramientas con archivos
+
+La lógica está en `core/src/files/`, y la parte común de sus pantallas en `core/src/tools/file_panel.rs`.
+
+- El trabajo lo hace otro proceso del mismo programa (`tools-slint --worker`), que termina con cada tarea. Un archivo dañado puede tumbar ese proceso, no la ventana, y su memoria se libera al acabar.
+- Nunca se reemplaza ni se borra un archivo. Los resultados se escriben en una carpeta oculta `.tools-slint-…` del destino y se mueven al terminar con un nombre libre. Solo «Renombrar archivos» cambia los originales, después de confirmar, y se puede deshacer.
+- En Android los archivos se leen sin copiarlos ni pedir permisos, y los resultados van a Descargas (Android 10 o posterior). Si la app pasa a segundo plano, el sistema puede pausar el trabajo.
+
+## Video, audio y texto de imágenes
+
+La lógica está en `core/src/files/media/` y `core/src/files/ocr/`, y corre en el mismo proceso aparte.
+
+- **Recortar** y **copiar el audio** mueven los datos de un archivo a otro sin volver a codificarlos: tarda segundos y no pierde calidad. Un video solo puede empezar en un fotograma clave, así que el corte se mueve al anterior.
+- **Video a GIF** y **MP3** necesitan ver u oír el video, y eso lo hace el sistema: Media Foundation en Windows, MediaCodec en Android y GStreamer en Linux. Los formatos que se pueden abrir son los que ese sistema admita. En Linux, los paquetes `gstreamer1.0-plugins-good` y `gstreamer1.0-libav` suelen venir con el escritorio; si falta alguno, la herramienta lo dice.
+- El GIF tiene como mucho 900 imágenes, 1280 píxeles de ancho y 100 MB, y la pantalla calcula antes cuánto pesará.
+- **Texto de una imagen** usa dos redes neuronales pequeñas de [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) que van dentro del programa (1,1 MB). No descarga ni envía nada. Lee el alfabeto latino, y no está hecho para letra a mano. `scripts/ocr-models.py` las vuelve a generar.
+
+## Enviar entre dispositivos
+
+Los dos aparatos deben tener Tools abierto en esta herramienta y estar en la misma red Wi-Fi. El que recibe muestra un código
+de seis cifras, que se escribe en el otro, y después acepta o rechaza viendo quién envía, los nombres y los tamaños.
+
+- Nada escucha en la red hasta pulsar «Recibir», y deja de hacerlo al terminar o al salir de la herramienta. Usa TCP 48650, u otro puerto si está ocupado.
+- Se encuentran por mDNS. Si la red no lo deja pasar, se escribe la dirección que muestra el que recibe.
+- Va cifrado con TLS 1.3, y el código prueba que al otro lado está el aparato correcto (SPAKE2). El código sirve una vez y a los tres errores se deja de recibir. El detalle está en [PLAN.md](PLAN.md).
+- Los archivos van a Descargas, con un nombre seguro y sin reemplazar ninguno. Hasta 1000 cada vez, de cualquier tamaño que quepa. Si algo falla o se cancela, no queda nada a medias, y no se puede reanudar.
+- En Android, un servicio en primer plano mantiene el envío con la app en segundo plano. Desde Android 17 el sistema pide permiso para usar la red local.
+
+## Descargar video
+
+La descarga la hace [`telluride-rs`](https://crates.io/crates/telluride-rs) (licencia MIT), que va dentro
+de la app: no se instala `yt-dlp` ni `ffmpeg`. Solo la usa `core/src/media/engine/`, detrás del trait `Backend`.
+
+- El video se guarda en MP4 si el sitio lo tiene, y el audio como viene (M4A, o si no Opus). MP3 es la única conversión, y la hace el mismo código que «Extraer audio».
+- **Listas**: un enlace de una lista o de un canal muestra hasta 200 videos para elegir. Se descargan de uno en uno en una carpeta de Descargas con el nombre de la lista. Los que fallan se saltan, y se detiene si el sitio pide esperar.
+- **Sitios probados** (2026-12-24, 2 a 4 videos públicos de cada uno): funcionan YouTube, Instagram, X, Facebook, TikTok y los clips de Twitch. En TikTok, los videos que el sitio no muestra en este país no se pueden descargar. **Vimeo no**: rechaza a otros programas casi todos sus videos, y los demás suelen tener DRM. La app lo dice, y no anuncia ese sitio.
+- No inicia sesión, no usa cookies del usuario y no abre videos privados, con DRM ni con restricción de edad.
+- En Android, un servicio en primer plano mantiene la descarga mientras la app está en segundo plano. Guardar en Descargas necesita Android 10 o posterior.
+
+### Actualizar el motor de descargas
+
+Cuando un sitio cambia, sus videos dejan de abrirse hasta sacar una versión nueva de la app:
+
+1. Cambia la versión exacta de `telluride-rs` en `core/Cargo.toml`. Si la nueva usa otra versión de `rquickjs`, cámbiala también ahí.
+2. Comprueba que todo sigue funcionando. Las pruebas marcadas como `ignored` descargan videos libres de YouTube:
+
+   ```sh
+   cargo test -p tools-core
+   cargo test -p tools-core -- --ignored --nocapture
+   MEDIA_LINKS="https://… https://…" cargo test -p tools-core tries_li -- --ignored --nocapture
+   ```
+
+   La segunda prueba los enlaces que le des, como videos y como listas: así se sabe qué sitios funcionan.
+
+3. Revisa los clientes que bloquea `core/src/media/engine/network.rs` y compila las tres plataformas.
+
+## Bibliotecas en JavaScript
+
+Formatear SQL y JSON a tipos usan `sql-formatter` y `quicktype-core`, que no tienen equivalente en Rust.
+Van en `core/data/js/`, y se ejecutan con el mismo QuickJS que necesita el motor de video, solo mientras
+la herramienta está abierta. `node scripts/js/build.mjs` las vuelve a generar desde los `node_modules` de
+`tools-tauri`.
+
+## Licencias
+
+Slint se usa con su [licencia gratuita](https://slint.dev/terms-and-conditions#royalty-free), que pide
+mostrar su atribución: está en «Acerca de». Los avisos de las demás bibliotecas van en `LICENCIAS.txt`.

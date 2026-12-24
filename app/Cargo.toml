@@ -1,0 +1,46 @@
+[package]
+name = "tools-slint"
+description = "Developer tools that work offline"
+version.workspace = true
+edition.workspace = true
+build = "build.rs"
+
+[lib]
+name = "tools_slint"
+
+[features]
+# Only for scripts/ui-tests: tells what is on the screen through a local socket.
+inspect = []
+
+[dependencies]
+tools-core = { path = "../core" }
+# For the clipboard, which Slint does not offer to applications yet. Same version as slint.
+i-slint-core = "=1.19.1"
+# Only to add formats to the images that Slint reads.
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "png", "webp"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "accessibility", "renderer-software", "unstable-winit-030"] }
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06"] }
+jni = "0.22"
+
+# All of them come with Slint or with its window library.
+[target.'cfg(target_os = "linux")'.dependencies]
+async-channel = "2"
+async-io = "2"
+futures-lite = "2"
+libc = "0.2"
+wayland-client = { version = "0.31", features = ["system"] }
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+x11rb = "0.13"
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+
+[build-dependencies]
+embed-resource = "3"
+slint-build = "=1.19.1"

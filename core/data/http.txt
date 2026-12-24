@@ -1,0 +1,70 @@
+100	Continue	El servidor aceptó los encabezados y espera el cuerpo de la petición.	Responde a «Expect: 100-continue», útil antes de subir archivos grandes.	
+101	Switching Protocols	El servidor cambia al protocolo que pidió el cliente con Upgrade.	Es lo normal al abrir un WebSocket.	
+102	Processing	La petición se recibió y sigue en proceso (WebDAV).	En desuso.	
+103	Early Hints	Adelanta encabezados Link para precargar recursos mientras se prepara la respuesta final.		
+200	OK	La petición salió bien.		
+201	Created	Se creó un recurso nuevo.	Conviene indicar su dirección en el encabezado Location.	
+202	Accepted	Se aceptó la petición, pero todavía no termina de procesarse.	Para trabajos en segundo plano; indica dónde consultar el estado.	
+203	Non-Authoritative Information	Salió bien, pero un intermediario modificó la respuesta del servidor original.		
+204	No Content	Salió bien y no hay cuerpo en la respuesta.	Habitual en DELETE y PUT. No intentes leerla como JSON.	
+205	Reset Content	Salió bien y el cliente debe reiniciar el formulario o la vista.		
+206	Partial Content	Se envía solo la parte pedida con Range.	Descargas reanudables y video.	
+207	Multi-Status	El cuerpo contiene varios resultados, cada uno con su código (WebDAV).		
+208	Already Reported	Los elementos ya se listaron antes en la misma respuesta (WebDAV).		
+226	IM Used	La respuesta contiene solo los cambios respecto a una versión anterior.		
+300	Multiple Choices	Hay varias versiones del recurso y el cliente debe elegir una.		
+301	Moved Permanently	El recurso cambió de dirección para siempre.	Los navegadores lo guardan en caché y pueden cambiar POST por GET. Usa 308 para conservar el método.	
+302	Found	El recurso está por ahora en otra dirección.	Los navegadores suelen cambiar POST por GET. Usa 307 para conservar el método.	
+303	See Other	El resultado se consulta con GET en otra dirección.	Para redirigir después de enviar un formulario.	
+304	Not Modified	La copia en caché del cliente sigue vigente, por eso no se envía el cuerpo.	Responde a If-None-Match o If-Modified-Since.	
+305	Use Proxy	Había que usar un proxy concreto.	Obsoleto por seguridad.	
+307	Temporary Redirect	Redirección temporal que conserva el método y el cuerpo.		
+308	Permanent Redirect	Redirección permanente que conserva el método y el cuerpo.		
+400	Bad Request	El servidor no entiende la petición porque está mal formada.	Revisa la sintaxis del JSON, los parámetros y los encabezados.	
+401	Unauthorized	Falta autenticarse, o las credenciales no son válidas.	Revisa el encabezado Authorization y si el token venció. Si estás identificado pero no tienes permiso, corresponde 403.	
+402	Payment Required	Reservado para pagos.	Algunas API lo usan para cuotas o suscripciones vencidas.	
+403	Forbidden	El servidor entendió la petición, pero no la autoriza.	Volver a iniciar sesión no ayuda: faltan permisos o hay una regla que bloquea.	
+404	Not Found	No existe el recurso en esa dirección.	También se usa para no revelar que existe algo privado.	
+405	Method Not Allowed	El recurso existe, pero no admite ese método.	El encabezado Allow lista los métodos admitidos.	
+406	Not Acceptable	No hay una versión que cumpla los encabezados Accept del cliente.		
+407	Proxy Authentication Required	Hay que autenticarse ante el proxy.		
+408	Request Timeout	El cliente tardó demasiado en enviar la petición.		
+409	Conflict	La petición choca con el estado actual del recurso.	Por ejemplo, un registro duplicado o una edición simultánea.	
+410	Gone	El recurso existió, pero se eliminó para siempre.		
+411	Length Required	Falta el encabezado Content-Length.		
+412	Precondition Failed	No se cumple una condición de la petición, como If-Match.	El recurso cambió desde que lo leíste.	
+413	Content Too Large	El cuerpo de la petición es demasiado grande.	En nginx se ajusta con client_max_body_size.	
+414	URI Too Long	La URL es demasiado larga.	Envía los datos en el cuerpo con POST.	
+415	Unsupported Media Type	El servidor no admite el formato del cuerpo.	Revisa Content-Type; suele faltar application/json.	
+416	Range Not Satisfiable	El rango pedido con Range está fuera del archivo.		
+417	Expectation Failed	El servidor no puede cumplir lo que pide el encabezado Expect.		
+418	I'm a teapot	«Soy una tetera»: broma de una RFC de 1998.	Algunos sitios lo usan para rechazar peticiones automáticas.	
+421	Misdirected Request	La petición llegó a un servidor que no atiende ese dominio.	Puede pasar con HTTP/2 al reutilizar conexiones.	
+422	Unprocessable Content	El formato es correcto, pero los datos no pasan la validación.	Mira el cuerpo de la respuesta: suele indicar qué campo falla.	
+423	Locked	El recurso está bloqueado (WebDAV).		
+424	Failed Dependency	Falló porque falló otra petición de la que dependía (WebDAV).		
+425	Too Early	El servidor no quiere procesar una petición que podría ser una repetición (TLS 0-RTT).		
+426	Upgrade Required	El cliente debe cambiar a otro protocolo, indicado en Upgrade.		
+428	Precondition Required	La petición debe ser condicional, por ejemplo con If-Match.	Evita que se pierdan cambios de otra persona.	
+429	Too Many Requests	Se hicieron demasiadas peticiones en poco tiempo.	Espera lo que indique Retry-After y reintenta con pausas crecientes.	
+431	Request Header Fields Too Large	Los encabezados son demasiado grandes.	Casi siempre son cookies acumuladas.	
+451	Unavailable For Legal Reasons	No se puede mostrar el recurso por motivos legales.		
+499	Client Closed Request	El cliente cerró la conexión antes de recibir la respuesta.	Solo aparece en los registros; suele ser un tiempo de espera agotado del cliente.	nginx
+500	Internal Server Error	El servidor tuvo un error inesperado.	Mira los registros del servidor: el problema está ahí, no en la petición.	
+501	Not Implemented	El servidor no sabe atender ese método.		
+502	Bad Gateway	El proxy recibió una respuesta no válida del servidor que está detrás.	Revisa que la aplicación esté en marcha y escuche en el puerto esperado.	
+503	Service Unavailable	El servidor no puede atender ahora, por carga o mantenimiento.	En Kubernetes suele significar que ningún pod está listo.	
+504	Gateway Timeout	El proxy se cansó de esperar al servidor que está detrás.	Busca consultas lentas o sube el tiempo de espera del proxy.	
+505	HTTP Version Not Supported	El servidor no admite la versión de HTTP usada.		
+506	Variant Also Negotiates	La negociación de contenido del servidor está mal configurada.		
+507	Insufficient Storage	El servidor no tiene espacio para completar la petición (WebDAV).		
+508	Loop Detected	El servidor encontró un bucle infinito al procesar la petición (WebDAV).		
+510	Not Extended	La petición necesita extensiones que no declaró.	Obsoleto.	
+511	Network Authentication Required	Hay que identificarse para usar la red.	Lo envían los portales de wifi de hoteles y aeropuertos.	
+520	Web Server Returned an Unknown Error	El servidor de origen respondió algo vacío o inesperado.		Cloudflare
+521	Web Server Is Down	El servidor de origen rechazó la conexión.	Está apagado o bloquea las direcciones de Cloudflare.	Cloudflare
+522	Connection Timed Out	No se pudo abrir la conexión con el servidor de origen a tiempo.		Cloudflare
+523	Origin Is Unreachable	No se puede llegar al servidor de origen.	Revisa los registros DNS.	Cloudflare
+524	A Timeout Occurred	El servidor de origen aceptó la conexión, pero no respondió a tiempo.		Cloudflare
+525	SSL Handshake Failed	Falló la negociación TLS con el servidor de origen.		Cloudflare
+526	Invalid SSL Certificate	El certificado del servidor de origen no es válido.		Cloudflare

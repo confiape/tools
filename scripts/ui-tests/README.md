@@ -1,0 +1,109 @@
+# Pruebas de la interfaz
+
+Manejan la app de verdad, con ratón, dedos y teclado, y leen la pantalla **como texto** por accesibilidad. Las capturas
+son solo para lo que no se puede comprobar así. En cada sistema, `driver` tiene las funciones para escribir una prueba y
+`smoke` abre todas las herramientas de `core/src/registry.rs`.
+
+La lógica se prueba aparte, sin ventana, con `cargo test --workspace`.
+
+## Linux
+
+Necesita `xvfb` y `python3-gi` con Atspi y GTK 3 (`gir1.2-atspi-2.0`, `gir1.2-gtk-3.0`), y Pillow para las capturas.
+
+```sh
+cargo build --release -p tools-slint
+scripts/ui-tests/linux/session.sh scripts/ui-tests/linux/smoke.py
+scripts/ui-tests/linux/session.sh 390x780 mi_prueba.py        # ventana de teléfono
+PROGRAM=/usr/bin/tools-slint scripts/ui-tests/linux/session.sh scripts/ui-tests/linux/smoke.py
+```
+
+`session.sh` da a la prueba su propia pantalla, D-Bus, `HOME` y `XDG_RUNTIME_DIR`. Sin este último, el portal de archivos
+de la prueba desmonta el de la sesión del usuario.
+
+```python
+from driver import *
+
+start("base64")                      # o start() para la pantalla de inicio
+fill("Texto", "año")
+wait_text("YcOxbw==")
+stop()
+```
+
+`desktop.py` prueba lo que la app hace fuera de su ventana: segunda apertura, bandeja, atajo, portapapeles e inicio con el sistema.
+La bandeja es la de mentira de `fakes.py`. Con los nombres `window`, `tray`, `jobs`, `shortcut` y `offers` hace solo esa parte.
+
+`media.py` prueba las herramientas de video, audio y texto de imágenes, y que al cancelar, cambiar de herramienta o cerrar a la mitad no
+quede nada. `LONG` es un video de una hora o más. Con `net` también descarga de una lista, y necesita internet.
+
+### En un GNOME de verdad
+
+`gnome.sh` inicia GNOME con Wayland, su bandeja y sus portales dentro de una máquina virtual sin red, que solo lee los programas
+de este equipo. Necesita `gnome-shell`, `qemu-system-x86_64`, `busybox` y el kernel en un archivo que se pueda leer:
+
+```sh
+apt-get download linux-image-$(uname -r) && dpkg -x linux-image-*.deb kernel
+KERNEL=kernel/boot/vmlinuz-$(uname -r) scripts/ui-tests/linux/gnome.sh scripts/ui-tests/linux/gnome.py
+```
+
+No inicies otro GNOME en el mismo equipo, ni siquiera aislado con `bwrap`: servicios como RustDesk buscan sesiones gráficas entre
+todos los procesos y se pasan a esa, dejando la del usuario.
+Con `session.sh` también puede pasar, por un momento: si alguien usa el equipo por RustDesk, no lances estas pruebas.
+
+## Android
+
+Slint no publica su pantalla a Android, así que hace falta un APK con `INSPECT=1`, que la cuenta por un socket local
+(`app/src/inspect.rs`). Ese APK es solo para pruebas.
+
+```sh
+INSPECT=1 scripts/android.sh x86_64
+scripts/ui-tests/android/emulator.sh start
+adb -s emulator-5580 install -r target/android/tools-slint_*_x86_64-inspect.apk
+python3 scripts/ui-tests/android/smoke.py
+python3 scripts/ui-tests/android/share.py      # «Compartir» desde otras apps
+python3 scripts/ui-tests/android/media.py hevc.mp4 av1.mp4   # video, audio y texto de imágenes; NET=1 descarga una lista
+scripts/ui-tests/android/emulator.sh stop
+```
+
+`SERIAL` elige otro dispositivo. Los diálogos del sistema se manejan con `system_tap`, que usa `uiautomator`.
+
+## Enviar entre Linux y Android
+
+`transfer.sh` envía archivos y un texto en las dos direcciones entre la app de Linux y la del emulador, y `CUT=5000000` corta la
+conexión a la mitad. La app de Linux corre sin red propia (hace falta `bwrap`), así que no se anuncia en la red de verdad:
+`relay.py` la une con el emulador.
+
+## Lo que necesita otra red
+
+Buscar dispositivos, anunciarse, despertar equipos y seguir los saltos no se deben probar en una red real.
+`scripts/isolated-network.sh` ejecuta `core/tests/isolated_network.rs` en una máquina virtual sin tarjeta de red que crea la suya.
+
+## Windows
+
+En la sesión del usuario, con la app instalada:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File smoke.ps1 -Tools tools.json
+```
+
+`desktop.ps1` prueba la segunda apertura, la bandeja, el atajo, el portapapeles y el inicio con la sesión. Cambia el portapapeles
+y deja los ajustes de la app como recién instalada.
+
+`media.ps1` prueba las herramientas de video, audio y texto de imágenes:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File media.ps1 -Clip clip.mp4 -Image sample.png -More C:\videos -Long largo.mp4 -Net
+```
+
+Los dos primeros son `core/data/test/clip.mp4` y `core/data/ocr/sample.png`. Los demás se pueden omitir: una carpeta con videos de
+otros formatos, uno de una hora o más para cerrar a la mitad, y descargar de una lista, que deja dos MP3 en Descargas.
+
+`tools.json` sale de `python3 scripts/ui-tests/tools.py`. En una máquina virtual de QEMU con el agente, desde Linux:
+
+```sh
+export VM_AGENT=/ruta/agent.sock VM_USER=usuario
+cd scripts/ui-tests && python3 tools.py > /tmp/tools.json
+python3 windows/guest.py push /tmp/tools.json 'C:\Users\Public\tools.json'
+python3 windows/guest.py push windows/driver.ps1 'C:\Users\Public\driver.ps1'
+python3 windows/guest.py push windows/smoke.ps1 'C:\Users\Public\smoke.ps1'
+python3 windows/guest.py run 'C:\Users\Public\smoke.ps1' '-Tools C:\Users\Public\tools.json'
+```

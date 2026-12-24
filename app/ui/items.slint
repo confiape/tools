@@ -1,0 +1,826 @@
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { ActionButton, Button, Check, FocusRing, ScrollThumb, Segmented, Select } from "controls.slint";
+import { CellEditor, Editor, LineEditor, LongText } from "editor.slint";
+import { App, Arrangement, BlockCell, BlockData, BlockKind, CellData, DiffData, ItemData, Kind, LineKind, RowData, SectionData, Tone } from "types.slint";
+
+component Label inherits Text {
+    color: Theme.text;
+    font-size: Theme.font;
+    wrap: word-wrap;
+}
+
+component Panel inherits VerticalLayout {
+    in property <ItemData> item;
+    spacing: 4px;
+
+    FlexboxLayout {
+        spacing-horizontal: 8px;
+        spacing-vertical: 2px;
+        alignment: space-between;
+        cross-axis-alignment: center;
+        Label { text: root.item.label; font-weight: 600; wrap: no-wrap; }
+        HorizontalLayout {
+            spacing: 2px;
+            if root.item.has-file: ActionButton {
+                key: "save:" + root.item.id;
+                action-icon: "save";
+                label: "Guardar";
+                description: "Guardar " + root.item.label;
+                clicked => { App.save(root.item.id); }
+            }
+            if !root.item.readonly: ActionButton {
+                key: "paste:" + root.item.id;
+                action-icon: "paste";
+                label: "Pegar";
+                description: "Pegar en " + root.item.label;
+                clicked => { App.paste(root.item.id); }
+            }
+            if !root.item.readonly: Button {
+                ghost: true;
+                text: "Limpiar";
+                description: "Limpiar " + root.item.label;
+                enabled: !root.item.empty;
+                clicked => { App.clear(root.item.id); }
+            }
+            ActionButton {
+                key: "copy:" + root.item.id;
+                action-icon: "copy";
+                label: "Copiar";
+                description: "Copiar " + root.item.label;
+                enabled: !root.item.empty;
+                clicked => { App.copy(root.item.id); }
+            }
+        }
+    }
+
+    if !root.item.long: Editor {
+        vertical-stretch: 1;
+        id: root.item.id;
+        label: root.item.label;
+        value: root.item.text;
+        revision: root.item.revision;
+        placeholder: root.item.note;
+        read-only: root.item.readonly;
+        invalid: root.item.invalid;
+        lines: root.item.lines;
+        edited(text) => { App.edited(root.item.id, text); }
+    }
+    if root.item.long: LongText {
+        vertical-stretch: 1;
+        id: root.item.id;
+        label: root.item.label;
+        lines: root.item.long-lines;
+        invalid: root.item.invalid;
+        preferred-height: root.item.lines * (Theme.edit-font * 1.4) + 16px;
+    }
+    if root.item.long: HorizontalLayout {
+        spacing: 8px;
+        Label { horizontal-stretch: 1; min-width: 0px; text: root.item.note; color: Theme.muted; vertical-alignment: center; }
+        if !root.item.readonly: Button {
+            ghost: true;
+            text: "Editar";
+            description: "Editar " + root.item.label;
+            clicked => { App.edit-long(root.item.id); }
+        }
+    }
+}
+
+component Field inherits VerticalLayout {
+    in property <ItemData> item;
+    property <length> label-width: item.width > 0px ? item.width : 110px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 8px;
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            width: root.label-width;
+            Label { text: root.item.label; font-weight: 600; }
+        }
+        LineEditor {
+            horizontal-stretch: 1;
+            id: root.item.id;
+            label: root.item.label;
+            value: root.item.text;
+            revision: root.item.revision;
+            read-only: root.item.readonly;
+            invalid: root.item.invalid;
+            edited(text) => { App.edited(root.item.id, text); }
+        }
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            ActionButton {
+                key: "copy:" + root.item.id;
+                action-icon: "copy";
+                icon-only: true;
+                description: "Copiar " + root.item.label;
+                enabled: !root.item.empty && !root.item.invalid;
+                clicked => { App.copy(root.item.id); }
+            }
+        }
+    }
+    if root.item.note != "": HorizontalLayout {
+        padding-left: root.label-width + 8px;
+        Label { text: root.item.note; color: Theme.danger; }
+    }
+}
+
+component Input inherits HorizontalLayout {
+    in property <ItemData> item;
+    in property <length> available;
+    spacing: 8px;
+    if root.item.show-label: Label { text: root.item.label; color: Theme.muted; vertical-alignment: center; wrap: no-wrap; }
+    LineEditor {
+        width: root.item.width > 0px ? root.item.width : root.available;
+        id: root.item.id;
+        label: root.item.label;
+        value: root.item.text;
+        revision: root.item.revision;
+        placeholder: root.item.note;
+        invalid: root.item.invalid;
+        edited(text) => { App.edited(root.item.id, text); }
+    }
+}
+
+component Query inherits VerticalLayout {
+    in property <ItemData> item;
+    spacing: 4px;
+    Label { text: root.item.label; font-weight: 600; }
+    LineEditor {
+        id: root.item.id;
+        label: root.item.label;
+        value: root.item.text;
+        revision: root.item.revision;
+        placeholder: root.item.note;
+        invalid: root.item.invalid;
+        read-only: root.item.disabled;
+        edited(text) => { App.edited(root.item.id, text); }
+        accepted => { App.clicked(root.item.id + ":enter"); }
+    }
+    if root.item.message != "": Label {
+        text: root.item.message;
+        color: root.item.tone == Tone.danger ? Theme.danger : root.item.tone == Tone.accent ? Theme.accent : Theme.text;
+        font-weight: root.item.tone == Tone.normal ? 400 : 600;
+    }
+}
+
+/// Box with a coloured edge, for messages.
+export component Callout inherits Rectangle {
+    in property <color> edge;
+    in property <color> fill;
+    border-radius: Theme.radius;
+    background: fill;
+    clip: true;
+    Rectangle { x: 0px; width: 3px; background: root.edge; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        @children
+    }
+}
+
+export component Bullets inherits VerticalLayout {
+    in property <[string]> items;
+    spacing: 2px;
+    for text in root.items: HorizontalLayout {
+        spacing: 8px;
+        Label { text: "•"; color: Theme.muted; wrap: no-wrap; }
+        Label { horizontal-stretch: 1; text: text; }
+    }
+}
+
+component CellView inherits HorizontalLayout {
+    in property <CellData> cell;
+    in property <string> key;
+    callback copy();
+    spacing: 6px;
+    if cell.button == "" && !cell.only-copy: VerticalLayout {
+        horizontal-stretch: 1;
+        // Even the longest word must fit, broken if needed.
+        min-width: 0px;
+        alignment: center;
+        Label {
+            min-width: 0px;
+            text: root.cell.text;
+            font-family: root.cell.mono ? Theme.mono : "";
+            font-size: root.cell.mono ? Theme.mono-font : Theme.font;
+            font-weight: root.cell.bold ? 600 : 400;
+            color: root.cell.tone == Tone.muted ? Theme.muted : root.cell.tone == Tone.accent ? Theme.accent : root.cell.tone == Tone.danger ? Theme.danger : root.cell.tone == Tone.warning ? Theme.warning : Theme.text;
+        }
+        if root.cell.note != "": Label { text: root.cell.note; color: root.cell.extra != "" ? Theme.text : Theme.muted; }
+        if root.cell.extra != "": Label { text: root.cell.extra; color: Theme.muted; }
+    }
+    if cell.has-check: Check {
+        description: root.cell.text;
+        checked: root.cell.checked;
+        toggled => { App.clicked(root.cell.button); }
+    }
+    if cell.button != "" && !cell.has-check: VerticalLayout {
+        alignment: center;
+        Button {
+            // With an icon, the text is only for screen readers.
+            text: root.cell.note == "" ? root.cell.text : "";
+            description: root.cell.text;
+            icon: root.cell.note;
+            ghost: root.cell.note != "";
+            clicked => { App.clicked(root.cell.button); }
+        }
+    }
+    if cell.copy: VerticalLayout {
+        horizontal-stretch: 0;
+        alignment: center;
+        ActionButton {
+            key: root.key;
+            action-icon: "copy";
+            icon-only: true;
+            description: "Copiar " + root.cell.text;
+            clicked => { root.copy(); }
+        }
+    }
+}
+
+component Table inherits VerticalLayout {
+    in property <ItemData> item;
+    in property <length> available;
+    // The widths are explicit because a text that wraps needs its width to know its height.
+    property <length> free: max(40px, available - item.fixed - item.buttons * Theme.small-control - (item.columns.length - 1) * 10px);
+    pure function width-of(share: float) -> length {
+        share > 10 ? share * 1px : share > 0 ? free * share / item.shares : Theme.small-control
+    }
+    if item.options.length > 0: HorizontalLayout {
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 10px;
+        alignment: start;
+        for name[i] in root.item.options: Label { width: root.width-of(root.item.columns[i]); text: name; font-weight: 600; }
+    }
+    for row[r] in root.item.rows: Rectangle {
+        background: row.tone == Tone.accent ? Theme.accent-bg : row.tone == Tone.warning ? Theme.warning-bg : row.tone == Tone.danger ? Theme.danger-bg : transparent;
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        HorizontalLayout {
+            padding-top: 5px;
+            padding-bottom: 6px;
+            spacing: 10px;
+            alignment: start;
+            for cell[c] in row.cells: CellView {
+                width: root.width-of(root.item.columns[c]);
+                cell: cell;
+                key: "cell:" + root.item.id + ":" + r + ":" + c;
+                copy => { App.copy-cell(self.key, root.item.id, r, c); }
+            }
+        }
+    }
+}
+
+component FileDrop inherits Rectangle {
+    in property <ItemData> item;
+    property <string> label: item.label + (App.drops-files ? item.drop-hint : "");
+    min-height: 84px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: area.has-hover || App.dragging ? Theme.accent : Theme.line-strong;
+    background: App.dragging ? Theme.accent-bg : Theme.sunken;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { App.pick(root.item.id); }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        padding: 12px;
+        VerticalLayout {
+            alignment: center;
+            Icon { name: "file"; ink: area.has-hover ? Theme.accent : Theme.text; }
+        }
+        Label {
+            text: root.label;
+            color: area.has-hover ? Theme.accent : Theme.text;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { App.pick(root.item.id); }
+    }
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                App.pick(root.item.id);
+                return accept;
+            }
+            reject
+        }
+    }
+    FocusRing { active: keys.has-focus; }
+}
+
+component Picture inherits VerticalLayout {
+    in property <ItemData> item;
+    in property <length> available;
+    spacing: 4px;
+    property <length> natural-width: item.image.width * 1px;
+    property <length> natural-height: item.image.height * 1px;
+    property <float> scale: natural-width <= 0px ? 1 : min(1, min((min(available, item.width > 0px ? item.width : available) / natural-width), ((item.width > 0px ? item.width : 320px) / natural-height)));
+    HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            width: max(32px, root.natural-width * root.scale);
+            height: max(32px, root.natural-height * root.scale);
+            border-width: 1px;
+            border-color: Theme.line;
+            // Makes transparency visible in both themes.
+            background: #d9d9d9;
+            Image {
+                source: root.item.image;
+                width: 100%;
+                height: 100%;
+                image-fit: contain;
+                accessible-label: "Vista previa";
+            }
+        }
+    }
+    if root.item.image-size != "" && root.item.width == 0px: Label { text: root.item.image-size; color: Theme.muted; }
+}
+
+component Progress inherits VerticalLayout {
+    in property <ItemData> item;
+    spacing: 6px;
+    alignment: start;
+    Label { text: root.item.label; font-weight: 600; }
+    Rectangle {
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.sunken;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        accessible-role: progress-indicator;
+        accessible-label: root.item.label;
+        accessible-value-minimum: 0;
+        accessible-value-maximum: 100;
+        accessible-value: max(0, root.item.progress * 100);
+        if root.item.progress >= 0: Rectangle {
+            x: 0px;
+            width: parent.width * root.item.progress;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+        if root.item.progress < 0: Rectangle {
+            property <float> phase: mod(animation-tick(), 1.6s) / 1.6s;
+            width: parent.width * 0.3;
+            x: (parent.width + self.width) * phase - self.width;
+            border-radius: 4px;
+            background: Theme.accent;
+        }
+    }
+}
+
+component Details inherits HorizontalLayout {
+    in property <ItemData> item;
+    alignment: start;
+    Button {
+        ghost: true;
+        icon: root.item.checked ? "expand" : "chevron";
+        text: root.item.label;
+        accessible-expandable: true;
+        accessible-expanded: root.item.checked;
+        clicked => { App.checked(root.item.id, !root.item.checked); }
+    }
+}
+
+component DiffRow inherits Rectangle {
+    in property <DiffData> line;
+    in property <length> digits;
+    property <color> ink: line.kind == LineKind.added ? Theme.accent : line.kind == LineKind.removed ? Theme.danger : line.kind == LineKind.hidden ? Theme.muted : Theme.text;
+    background: line.kind == LineKind.added ? Theme.accent-bg : line.kind == LineKind.removed ? Theme.danger-bg : line.kind == LineKind.hidden ? Theme.sunken : transparent;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: root.line.kind == LineKind.hidden ? 5px : 1px;
+        padding-bottom: self.padding-top;
+        spacing: 8px;
+        if root.line.kind != LineKind.hidden: HorizontalLayout {
+            spacing: 8px;
+            Text { width: root.digits; text: root.line.left; color: Theme.muted; font-family: Theme.mono; font-size: Theme.mono-font; horizontal-alignment: right; accessible-role: none; }
+            Text { width: root.digits; text: root.line.right; color: Theme.muted; font-family: Theme.mono; font-size: Theme.mono-font; horizontal-alignment: right; accessible-role: none; }
+            Text { width: 10px; text: root.line.kind == LineKind.added ? "+" : root.line.kind == LineKind.removed ? "−" : ""; color: root.ink; font-family: Theme.mono; font-size: Theme.mono-font; }
+        }
+        StyledText {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.line.text;
+            default-color: root.ink;
+            default-font-family: root.line.kind == LineKind.hidden ? "" : Theme.mono;
+            default-font-size: Theme.mono-font;
+            selectable: true;
+            selection-background-color: Theme.selection;
+            selection-foreground-color: root.ink;
+        }
+    }
+}
+
+component Diff inherits Rectangle {
+    in property <ItemData> item;
+    /// The last line has the longest number.
+    property <length> digits: max(16px, measure.preferred-width);
+    border-width: 1px;
+    border-color: Theme.line;
+    border-radius: Theme.radius;
+    background: Theme.surface;
+    clip: true;
+    measure := Text { visible: false; text: root.item.note; font-family: Theme.mono; font-size: Theme.mono-font; }
+    VerticalLayout {
+        padding: 1px;
+        for line in root.item.diff: DiffRow { line: line; digits: root.digits; }
+    }
+}
+
+component BlockText inherits StyledText {
+    default-color: Theme.text;
+    default-font-size: 15px;
+    link-color: Theme.accent;
+    selectable: true;
+    selection-background-color: Theme.selection;
+    selection-foreground-color: Theme.text;
+    link-clicked(link) => { App.clicked("link:" + link); }
+}
+
+component BlockView inherits Rectangle {
+    in property <BlockData> block;
+    in property <int> index;
+    in property <string> document;
+    in property <length> available;
+    property <int> focus-serial: App.focus-serial;
+    changed focus-serial => {
+        if (App.focus-id == root.document && App.focus-start == root.index) {
+            self.ensure-visible(ScrollBehavior.instant);
+        }
+    }
+    for bar in root.block.bars: Rectangle { x: bar; width: 3px; background: Theme.line-strong; }
+    if root.block.has-task: Rectangle {
+        x: root.block.left - 22px;
+        y: root.block.top + 3px;
+        width: 15px;
+        height: 15px;
+        border-radius: 3px;
+        border-width: root.block.done ? 0px : 1.5px;
+        border-color: Theme.line-strong;
+        background: root.block.done ? Theme.accent : transparent;
+        accessible-role: checkbox;
+        accessible-checked: root.block.done;
+        accessible-label: "Tarea";
+        if root.block.done: Icon { name: "check"; size: 12px; ink: Theme.surface; }
+    }
+    if root.block.marker != "" && !root.block.has-task: Text {
+        x: root.block.left - 44px;
+        y: root.block.top;
+        width: 38px;
+        horizontal-alignment: right;
+        text: root.block.marker;
+        color: Theme.muted;
+        font-size: 15px;
+    }
+    VerticalLayout {
+        padding-left: root.block.left;
+        padding-top: root.block.top;
+        if root.block.kind == BlockKind.paragraph: BlockText { text: root.block.text; }
+        if root.block.kind == BlockKind.heading: BlockText {
+            text: root.block.text;
+            default-font-size: root.block.level == 1 ? 25px : root.block.level == 2 ? 20px : root.block.level == 3 ? 17px : 15px;
+        }
+        if root.block.kind == BlockKind.heading && root.block.level <= 2: Rectangle { height: 5px; Rectangle { y: 4px; height: 1px; background: Theme.line; } }
+        if root.block.kind == BlockKind.code: Rectangle {
+            background: Theme.sunken;
+            border-radius: Theme.radius;
+            HorizontalLayout {
+                padding: 10px;
+                BlockText { text: root.block.text; default-font-family: Theme.mono; default-font-size: Theme.mono-font; }
+            }
+        }
+        if root.block.kind == BlockKind.rule: Rectangle { height: 9px; Rectangle { y: 4px; height: 1px; background: Theme.line-strong; } }
+        if root.block.kind == BlockKind.table: Rectangle {
+            border-width: 1px;
+            border-color: Theme.line;
+            border-radius: 4px;
+            clip: true;
+            VerticalLayout {
+                padding: 1px;
+                for row[r] in root.block.rows: Rectangle {
+                    background: r == 0 ? Theme.sunken : transparent;
+                    if r > 0: Rectangle { y: 0px; height: 1px; background: Theme.line; }
+                    HorizontalLayout {
+                        for cell[c] in row: HorizontalLayout {
+                            width: (root.available - root.block.left - 2px) * root.block.columns[c] / root.block.shares;
+                            padding: 6px;
+                            padding-left: 9px;
+                            padding-right: 9px;
+                            BlockText { text: cell.text; horizontal-alignment: cell.align; default-font-size: Theme.font; }
+                        }
+                    }
+                }
+            }
+        }
+        if root.block.kind == BlockKind.image: HorizontalLayout {
+            alignment: start;
+            Image {
+                source: root.block.image;
+                width: min(self.source.width * 1px, root.available - root.block.left);
+                height: self.source.width == 0 ? 0px : self.width * (self.source.height / self.source.width);
+            }
+        }
+    }
+}
+
+component Document inherits VerticalLayout {
+    in property <ItemData> item;
+    in property <length> available;
+    spacing: 4px;
+    alignment: start;
+    HorizontalLayout {
+        height: Theme.small-control;
+        Label { text: root.item.label; font-weight: 600; vertical-alignment: center; }
+    }
+    Rectangle {
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.line;
+        border-radius: Theme.radius;
+        min-height: 60px;
+        VerticalLayout {
+            padding: 14px;
+            alignment: start;
+            for block[i] in root.item.blocks: BlockView { block: block; index: i; document: root.item.id; available: root.available - 28px; }
+            if root.item.blocks.length == 0: Label { text: "Nada que mostrar"; color: Theme.muted; }
+        }
+    }
+}
+
+component Grid inherits Rectangle {
+    in property <ItemData> item;
+    in property <length> available;
+    property <int> count: max(1, item.columns.length);
+    property <length> tail: Theme.small-control + 6px;
+    property <length> column-width: max(136px, (available - tail) / count);
+    height: content.preferred-height + (column-width * count + tail > available + 1px ? 12px : 0px);
+    scroll := Flickable {
+        width: 100%;
+        height: 100%;
+        mouse-drag-pan-enabled: false;
+        content-width: root.column-width * root.count + root.tail;
+        content-height: self.height;
+        content := VerticalLayout {
+            x: 0px;
+            y: 0px;
+            width: scroll.content-width;
+            alignment: start;
+            HorizontalLayout {
+                alignment: start;
+                padding-bottom: 4px;
+                for align[c] in root.item.columns: HorizontalLayout {
+                    width: root.column-width;
+                    alignment: space-between;
+                    Select {
+                        options: root.item.options;
+                        selected: align;
+                        accessible-label: "Alineación de la columna " + (c + 1);
+                        chosen(i) => { App.chosen("align:" + c, i); }
+                    }
+                    if root.count > 1: VerticalLayout {
+                        alignment: center;
+                        Button {
+                            ghost: true;
+                            icon: "close";
+                            description: "Quitar la columna " + (c + 1);
+                            clicked => { App.clicked("remove-column:" + c); }
+                        }
+                    }
+                }
+            }
+            for row[r] in root.item.rows: HorizontalLayout {
+                alignment: start;
+                for cell[c] in row.cells: Rectangle {
+                    width: root.column-width;
+                    background: r == 0 ? Theme.sunken : Theme.surface;
+                    CellEditor {
+                        width: 100%;
+                        height: 100%;
+                        id: root.item.id + ":" + r + ":" + c;
+                        label: (r == 0 ? "Encabezado" : "Fila " + r) + ", columna " + (c + 1);
+                        value: cell.text;
+                        revision: root.item.revision;
+                        bold: r == 0;
+                        edited(text) => { App.cell-edited(root.item.id, r, c, text); }
+                        accepted => { App.cell-entered(root.item.id, r, c); }
+                    }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line-strong; }
+                    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line-strong; }
+                    if c == 0: Rectangle { x: 0px; width: 1px; background: Theme.line-strong; }
+                    if r == 0: Rectangle { y: 0px; height: 1px; background: Theme.line-strong; }
+                }
+                if r > 0: VerticalLayout {
+                    padding-left: 6px;
+                    alignment: center;
+                    Button {
+                        ghost: true;
+                        icon: "close";
+                        description: "Quitar la fila " + r;
+                        clicked => { App.clicked("remove-row:" + r); }
+                    }
+                }
+            }
+        }
+    }
+    ScrollThumb {
+        horizontal: true;
+        y: parent.height - self.height;
+        width: parent.width;
+        height: 10px;
+        content: scroll.content-width;
+        visible-size: scroll.width;
+        offset <=> scroll.content-x;
+    }
+}
+
+component Clocks inherits VerticalLayout {
+    in property <ItemData> item;
+    in property <length> available;
+    property <bool> narrow: available < 560px;
+    property <length> time-width: measure.preferred-width;
+    property <length> free: available - time-width - Theme.small-control - 24px;
+    property <length> place-width: narrow ? free : (free - 12px) / 2;
+    measure := Text { visible: false; height: 0px; text: "00:00:00"; font-size: 26px; font-family: Theme.mono; }
+    for row in root.item.rows: Rectangle {
+        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        HorizontalLayout {
+            padding-top: 9px;
+            padding-bottom: 10px;
+            spacing: 12px;
+            VerticalLayout {
+                width: root.place-width;
+                alignment: center;
+                Label { text: row.cells[0].text; font-size: 15px; font-weight: 600; }
+                if row.cells[0].note != "": Label { text: row.cells[0].note; color: Theme.muted; font-size: 13px; }
+                if root.narrow: Label { text: row.cells[2].text; font-size: 13px; }
+                if root.narrow: Label { text: row.cells[2].note; color: Theme.muted; font-size: 13px; }
+            }
+            if !root.narrow: VerticalLayout {
+                width: root.place-width;
+                alignment: center;
+                Label { text: row.cells[2].text; }
+                Label { text: row.cells[2].note; color: Theme.muted; font-size: 13px; }
+            }
+            Label { text: row.cells[1].text; font-size: 26px; font-family: Theme.mono; wrap: no-wrap; vertical-alignment: center; }
+            VerticalLayout {
+                alignment: center;
+                Button {
+                    ghost: true;
+                    icon: "close";
+                    description: row.cells[3].text;
+                    clicked => { App.clicked(row.cells[3].button); }
+                }
+            }
+        }
+    }
+}
+
+component ItemView inherits VerticalLayout {
+    in property <ItemData> item;
+    in property <length> available;
+    if item.kind == Kind.panel: Panel { item: root.item; }
+    if item.kind == Kind.field: Field { item: root.item; }
+    if item.kind == Kind.input: Input { item: root.item; available: root.available; }
+    if item.kind == Kind.query: Query { item: root.item; }
+    if item.kind == Kind.segmented: Segmented {
+        alignment: start;
+        label: root.item.label;
+        show-label: root.item.show-label;
+        available: root.available;
+        options: root.item.options;
+        selected: root.item.selected;
+        chosen(i) => { App.chosen(root.item.id, i); }
+    }
+    if item.kind == Kind.check: Check {
+        text: root.item.label;
+        checked: root.item.checked;
+        enabled: !root.item.disabled;
+        toggled(value) => { App.checked(root.item.id, value); }
+    }
+    if item.kind == Kind.select: Select {
+        label: root.item.label;
+        options: root.item.options;
+        selected: root.item.selected;
+        chosen(i) => { App.chosen(root.item.id, i); }
+    }
+    if item.kind == Kind.button: Button {
+        text: root.item.label;
+        icon: root.item.icon;
+        main: root.item.tone == Tone.accent;
+        enabled: !root.item.disabled;
+        clicked => { App.clicked(root.item.id); }
+    }
+    if item.kind == Kind.save: ActionButton {
+        key: "save:" + root.item.id;
+        label: root.item.label;
+        action-icon: "save";
+        clicked => { App.save(root.item.id); }
+    }
+    if item.kind == Kind.error: Callout {
+        edge: Theme.danger;
+        fill: Theme.danger-bg;
+        accessible-role: text;
+        accessible-label: root.item.text;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Label { text: root.item.text; color: Theme.danger; accessible-role: none; }
+        }
+        if root.item.offset >= 0: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+            Button {
+                text: "Ir al error";
+                clicked => { App.clicked("go-to-error"); }
+            }
+        }
+    }
+    if item.kind == Kind.success: Callout {
+        edge: Theme.accent;
+        fill: Theme.accent-bg;
+        Label { text: root.item.text; color: Theme.accent; }
+    }
+    if item.kind == Kind.warnings: Callout {
+        edge: Theme.warning;
+        fill: Theme.warning-bg;
+        VerticalLayout {
+            spacing: 2px;
+            Label { text: root.item.label; font-weight: 600; }
+            Bullets { items: root.item.options; }
+        }
+    }
+    if item.kind == Kind.note: HorizontalLayout {
+        alignment: start;
+        Label { text: root.item.text; color: Theme.muted; max-width: 640px; }
+    }
+    if item.kind == Kind.status: Label { text: root.item.text; vertical-alignment: center; }
+    if item.kind == Kind.heading: Label { text: root.item.text; font-size: 15px; font-weight: 600; }
+    if item.kind == Kind.table: Table { item: root.item; available: root.available; }
+    if item.kind == Kind.file-drop: FileDrop { item: root.item; }
+    if item.kind == Kind.image: Picture { item: root.item; available: root.available; }
+    if item.kind == Kind.bullets: Bullets { items: root.item.options; }
+    if item.kind == Kind.copy: ActionButton {
+        ghost: false;
+        key: "copy:" + root.item.id;
+        label: root.item.label;
+        action-icon: "copy";
+        clicked => { App.copy(root.item.id); }
+    }
+    if item.kind == Kind.paste: ActionButton {
+        ghost: false;
+        key: root.item.id;
+        label: root.item.label;
+        action-icon: "paste";
+        enabled: !root.item.disabled;
+        clicked => { App.paste(root.item.target); }
+    }
+    if item.kind == Kind.progress: Progress { item: root.item; }
+    if item.kind == Kind.details: Details { item: root.item; }
+    if item.kind == Kind.diff: Diff { item: root.item; }
+    if item.kind == Kind.markdown: Document { item: root.item; available: root.available; }
+    if item.kind == Kind.grid: Grid { item: root.item; available: root.available; }
+    if item.kind == Kind.clocks: Clocks { item: root.item; available: root.available; }
+    if item.kind == Kind.big-time: Label {
+        text: root.item.text;
+        font-family: Theme.mono;
+        font-size: root.available < 480px ? 44px : 56px;
+        color: root.item.tone == Tone.danger ? Theme.danger : Theme.text;
+        accessible-role: text;
+        accessible-label: root.item.label + ": " + root.item.text;
+        wrap: no-wrap;
+    }
+}
+
+/// Screen of a tool.
+export component ToolView inherits VerticalLayout {
+    in property <[SectionData]> sections;
+    in property <length> available;
+    spacing: Theme.gap;
+    alignment: start;
+    for section in root.sections: FlexboxLayout {
+        property <int> columns: section.layout != Arrangement.split ? 1 : max(1, min(section.items.length, floor((root.available + Theme.gap) / (380px + Theme.gap))));
+        property <length> column-width: (root.available - (columns - 1) * Theme.gap) / columns;
+        spacing-horizontal: section.layout == Arrangement.split ? Theme.gap : 16px;
+        spacing-vertical: section.layout == Arrangement.split ? Theme.gap : 8px;
+        cross-axis-alignment: section.layout == Arrangement.flow ? CrossAxisAlignment.center : CrossAxisAlignment.stretch;
+        for item in section.items: ItemView {
+            item: item;
+            available: parent.column-width;
+            min-width: section.layout == Arrangement.flow ? 0px : parent.column-width;
+            max-width: parent.column-width;
+        }
+    }
+}

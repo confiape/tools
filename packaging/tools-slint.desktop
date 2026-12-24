@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tools Slint
+GenericName=Herramientas de programador
+Comment=JSON, YAML, Base64, texto, conversores y más, sin conexión
+Exec=tools-slint
+Icon=tools-slint
+Terminal=false
+Categories=Development;Utility;
+Keywords=json;yaml;base64;sql;csv;markdown;curl;chmod;cidr;
+StartupWMClass=tools-slint

@@ -1,0 +1,331 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { ScrollThumb } from "controls.slint";
+import { App } from "types.slint";
+
+/// Text input with the behaviour that every field of the application shares.
+component Input inherits TextInput {
+    in property <string> id;
+    in property <int> revision;
+    in property <string> value;
+    callback changed-text(string);
+
+    font-family: Theme.mono;
+    font-size: Theme.edit-font;
+    color: Theme.text;
+    selection-background-color: Theme.selection;
+    selection-foreground-color: Theme.text;
+    input-method-hints: { capitalization: CapitalizationMode.none, auto-correct: false, auto-complete: false };
+    accessible-role: none;
+    init => { self.text = root.value; }
+    changed revision => { self.text = root.value; }
+    // What the user types comes back as a value too, but late: it only counts for results.
+    changed value => {
+        if (self.read-only) {
+            self.text = root.value;
+        }
+    }
+    edited => { root.changed-text(self.text); }
+
+    property <int> focus-serial: App.focus-serial;
+    changed focus-serial => {
+        if (App.focus-id == root.id && root.id != "") {
+            self.focus();
+            self.set-selection-offsets(App.focus-start, App.focus-end);
+        }
+    }
+}
+
+component Frame inherits Rectangle {
+    in property <bool> read-only;
+    in property <bool> invalid;
+    in property <bool> has-focus;
+    border-radius: Theme.radius;
+    border-width: has-focus ? 2px : 1px;
+    border-color: has-focus ? Theme.accent : invalid ? Theme.danger : read-only ? Theme.line : Theme.line-strong;
+    background: read-only ? Theme.sunken : Theme.surface;
+}
+
+/// Multiline monospace text.
+export component Editor inherits Frame {
+    in property <string> id;
+    in property <string> value;
+    in property <int> revision;
+    in property <string> placeholder;
+    in property <string> label;
+    in property <int> lines: 10;
+    callback edited(string);
+
+    has-focus: input.has-focus;
+    preferred-height: lines * (Theme.edit-font * 1.4) + 16px;
+    min-height: min(lines, 5) * (Theme.edit-font * 1.4) + 16px;
+    accessible-role: text-input;
+    accessible-label: label;
+    accessible-value: input.text;
+    accessible-read-only: root.read-only;
+    accessible-placeholder-text: placeholder;
+    accessible-action-set-value(text) => {
+        input.text = text;
+        root.edited(text);
+    }
+    clip: true;
+    forward-focus: input;
+
+    // Clicks below the last line also go to the text.
+    TouchArea {
+        mouse-cursor: text;
+        clicked => { input.focus(); }
+    }
+
+    ContextMenuArea {
+        Menu {
+            if !root.read-only: MenuItem { title: "Deshacer"; activated => { input.undo(); } }
+            if !root.read-only: MenuItem { title: "Rehacer"; activated => { input.redo(); } }
+            if !root.read-only: MenuSeparator { }
+            if !root.read-only: MenuItem { title: "Cortar"; enabled: input.has-selection; activated => { input.cut(); } }
+            MenuItem { title: "Copiar"; enabled: input.has-selection; activated => { input.copy(); } }
+            if !root.read-only: MenuItem { title: "Pegar"; activated => { input.paste(); } }
+            MenuItem { title: "Seleccionar todo"; activated => { input.select-all(); } }
+        }
+
+        view := Flickable {
+            x: 10px;
+            y: 8px;
+            width: parent.width - 20px;
+            height: parent.height - 16px;
+            mouse-drag-pan-enabled: false;
+            content-width: self.width;
+            content-height: max(self.height, input.preferred-height);
+            // It can grow to match the panel at its side.
+            changed height => { self.content-y = min(0px, max(self.content-y, self.height - self.content-height)); }
+
+            input := Input {
+                id: root.id;
+                value: root.value;
+                revision: root.revision;
+                read-only: root.read-only;
+                single-line: false;
+                wrap: word-wrap;
+                line-height-factor: 1.1;
+                x: 0px;
+                y: 0px;
+                width: view.width;
+                height: view.content-height;
+                page-height: view.height;
+                changed-text(text) => { root.edited(text); }
+                cursor-position-changed(at) => {
+                    if (at.y + view.content-y < 0px) {
+                        view.content-y = -at.y;
+                    } else if (at.y + 1.5 * Theme.edit-font > view.height - view.content-y) {
+                        view.content-y = min(0px, max(view.height - self.height, view.height - at.y - 1.5 * Theme.edit-font));
+                    }
+                }
+            }
+        }
+    }
+
+    if root.placeholder != "" && input.text == "" && input.preedit-text == "": Text {
+        x: 10px;
+        y: 8px;
+        width: parent.width - 20px;
+        text: root.placeholder;
+        wrap: word-wrap;
+        font-family: Theme.mono;
+        font-size: Theme.edit-font;
+        line-height-factor: 1.1;
+        color: Theme.muted;
+        opacity: 0.85;
+        accessible-role: none;
+    }
+
+    ScrollThumb {
+        x: parent.width - self.width - 1px;
+        y: 3px;
+        width: 10px;
+        height: parent.height - 6px;
+        content: view.content-height;
+        visible-size: view.height;
+        offset <=> view.content-y;
+    }
+}
+
+/// Text too long for a text input: only the visible lines exist.
+export component LongText inherits Frame {
+    in property <[string]> lines;
+    in property <string> id;
+    in property <string> label;
+    /// Line with an error.
+    property <int> current: -1;
+    property <int> focus-serial: App.focus-serial;
+    changed focus-serial => {
+        if (App.focus-id == root.id) {
+            root.current = App.focus-line;
+            list.ensure-row-visible(root.current, ScrollBehavior.instant);
+        }
+    }
+    changed lines => { root.current = -1; }
+    read-only: true;
+    accessible-role: text;
+    accessible-label: label;
+    list := ListView {
+        x: 10px;
+        y: 8px;
+        width: parent.width - 12px;
+        height: parent.height - 16px;
+        for line[i] in root.lines: Rectangle {
+            height: max(words.preferred-height, Theme.mono-font * 1.45);
+            background: i == root.current ? Theme.danger-bg : transparent;
+            words := Text {
+                x: 0px;
+                width: root.width - 24px;
+                height: 100%;
+                text: line;
+                wrap: word-wrap;
+                color: Theme.text;
+                font-family: Theme.mono;
+                font-size: Theme.mono-font;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+/// One-line monospace text.
+export component LineEditor inherits Frame {
+    in property <string> id;
+    in property <string> value;
+    in property <int> revision;
+    in property <string> placeholder;
+    in property <string> label;
+    callback edited(string);
+    callback accepted();
+
+    has-focus: input.has-focus;
+    height: Theme.control;
+    accessible-role: text-input;
+    accessible-label: label;
+    accessible-value: input.text;
+    accessible-read-only: root.read-only;
+    accessible-placeholder-text: placeholder;
+    accessible-action-set-value(text) => {
+        input.text = text;
+        root.edited(text);
+    }
+    forward-focus: input;
+
+    ContextMenuArea {
+        Menu {
+            if !root.read-only: MenuItem { title: "Deshacer"; activated => { input.undo(); } }
+            if !root.read-only: MenuItem { title: "Rehacer"; activated => { input.redo(); } }
+            if !root.read-only: MenuSeparator { }
+            if !root.read-only: MenuItem { title: "Cortar"; enabled: input.has-selection; activated => { input.cut(); } }
+            MenuItem { title: "Copiar"; enabled: input.has-selection; activated => { input.copy(); } }
+            if !root.read-only: MenuItem { title: "Pegar"; activated => { input.paste(); } }
+            MenuItem { title: "Seleccionar todo"; activated => { input.select-all(); } }
+        }
+
+        view := Rectangle {
+            x: 10px;
+            width: parent.width - 20px;
+            height: 100%;
+            clip: true;
+
+            if root.placeholder != "" && input.text == "" && input.preedit-text == "": Text {
+                x: 0px;
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                font-family: Theme.mono;
+                font-size: Theme.edit-font;
+                color: Theme.muted;
+                opacity: 0.85;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            input := Input {
+                x: 0px;
+                width: max(parent.width, self.preferred-width);
+                height: 100%;
+                id: root.id;
+                value: root.value;
+                revision: root.revision;
+                read-only: root.read-only;
+                vertical-alignment: center;
+                changed-text(text) => { root.edited(text); }
+                accepted => { root.accepted(); }
+                // A shorter text would stay scrolled as the one before.
+                changed width => { self.x = min(0px, max(self.x, view.width - self.width)); }
+                cursor-position-changed(at) => {
+                    if (at.x + self.x < 0px) {
+                        self.x = -at.x;
+                    } else if (at.x + self.x > view.width - 2px) {
+                        self.x = view.width - 2px - at.x;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Cell of a table, which grows with its lines. Enter asks for the next one.
+export component CellEditor inherits Rectangle {
+    in property <string> id;
+    in property <string> value;
+    in property <int> revision;
+    in property <string> label;
+    in property <bool> bold;
+    callback edited(string);
+    callback accepted();
+
+    preferred-height: max(Theme.control, input.preferred-height + 14px);
+    background: input.has-focus ? Theme.surface : transparent;
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: Theme.accent;
+    accessible-role: text-input;
+    accessible-label: label;
+    accessible-value: input.text;
+    accessible-action-set-value(text) => {
+        input.text = text;
+        root.edited(text);
+    }
+    forward-focus: input;
+    clip: true;
+    TouchArea {
+        mouse-cursor: text;
+        clicked => { input.focus(); }
+    }
+    input := Input {
+        x: 8px;
+        y: 7px;
+        width: parent.width - 16px;
+        height: parent.height - 14px;
+        id: root.id;
+        value: root.value;
+        revision: root.revision;
+        single-line: false;
+        wrap: word-wrap;
+        font-weight: root.bold ? 700 : 400;
+        vertical-alignment: center;
+        property <string> before;
+        changed has-focus => { self.before = self.text; }
+        changed-text(text) => {
+            // The keyboard of a phone sends Enter as one more letter.
+            if (Theme.touch && App.is-enter(self.before, text)) {
+                self.text = self.before;
+                root.accepted();
+            } else {
+                self.before = text;
+                root.edited(text);
+            }
+        }
+        key-pressed(event) => {
+            if (event.text == Key.Return && !event.modifiers.shift) {
+                root.accepted();
+                return accept;
+            }
+            reject
+        }
+    }
+}

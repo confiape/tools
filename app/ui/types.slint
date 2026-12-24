@@ -1,0 +1,158 @@
+export enum Kind {
+    panel, field, input, query, segmented, check, select, button, save, error, success, warnings,
+    note, status, heading, table, file-drop, image, progress, details, bullets, diff, markdown,
+    grid, clocks, big-time, copy, paste,
+}
+
+export enum Tone { normal, muted, accent, danger, warning }
+
+export enum Arrangement { single, flow, split }
+
+export struct CellData {
+    text: string,
+    note: string,
+    tone: Tone,
+    mono: bool,
+    bold: bool,
+    copy: bool,
+    /// Only the button that copies, without the text.
+    only-copy: bool,
+    extra: string,
+    button: string,
+    has-check: bool,
+    checked: bool,
+}
+
+export struct RowData {
+    cells: [CellData],
+    tone: Tone,
+}
+
+export enum LineKind { same, added, removed, hidden }
+
+export struct DiffData {
+    kind: LineKind,
+    left: string,
+    right: string,
+    text: styled-text,
+}
+
+export enum BlockKind { paragraph, heading, code, rule, table, image }
+
+export struct BlockCell {
+    text: styled-text,
+    align: TextHorizontalAlignment,
+}
+
+/// Part of a formatted document. See core/src/ui.rs.
+export struct BlockData {
+    kind: BlockKind,
+    level: int,
+    text: styled-text,
+    left: length,
+    top: length,
+    bars: [length],
+    marker: string,
+    has-task: bool,
+    done: bool,
+    rows: [[BlockCell]],
+    /// Share of the width of each column.
+    columns: [float],
+    shares: float,
+    image: image,
+}
+
+/// One element of the screen of a tool. See core/src/ui.rs.
+export struct ItemData {
+    kind: Kind,
+    id: string,
+    label: string,
+    text: string,
+    revision: int,
+    note: string,
+    message: string,
+    options: [string],
+    selected: int,
+    checked: bool,
+    disabled: bool,
+    readonly: bool,
+    invalid: bool,
+    show-label: bool,
+    lines: int,
+    width: length,
+    tone: Tone,
+    icon: string,
+    progress: float,
+    /// -1 without a position.
+    offset: int,
+    target: string,
+    columns: [float],
+    /// Pixels of the columns with a fixed width, how many have only a button,
+    /// and the sum of the shares of the rest.
+    fixed: length,
+    buttons: int,
+    shares: float,
+    rows: [RowData],
+    diff: [DiffData],
+    blocks: [BlockData],
+    has-file: bool,
+    /// What the label of a place for files adds when they can be dropped.
+    drop-hint: string,
+    empty: bool,
+    /// Set when the text is too long for a text input: these are its lines.
+    long: bool,
+    long-lines: [string],
+    image: image,
+    image-size: string,
+}
+
+export struct SectionData {
+    layout: Arrangement,
+    items: [ItemData],
+}
+
+/// What the tools ask from Rust.
+export global App {
+    callback edited(id: string, text: string);
+    callback checked(id: string, value: bool);
+    callback chosen(id: string, index: int);
+    callback clicked(id: string);
+    callback cell-edited(id: string, row: int, column: int, text: string);
+    /// Whether the only change is a new line.
+    pure callback is-enter(before: string, after: string) -> bool;
+    callback cell-entered(id: string, row: int, column: int);
+
+    callback copy(id: string);
+    callback copy-cell(key: string, id: string, row: int, column: int);
+    callback paste(id: string);
+    callback clear(id: string);
+    callback save(id: string);
+    callback pick(id: string);
+    /// The system can drop files on the window.
+    in property <bool> drops-files;
+    /// A file is over the window.
+    in property <bool> dragging;
+    /// Edit a text that is shown without a text input because of its size.
+    callback edit-long(id: string);
+    callback open-link(url: string);
+
+    /// Result of the last action, shown in the button that started it.
+    in property <string> feedback-key;
+    in property <bool> feedback-ok;
+    in property <string> feedback-text;
+
+    /// Text control that must take the focus, and the bytes to select.
+    out property <string> focus-id;
+    out property <int> focus-serial;
+    out property <int> focus-start;
+    out property <int> focus-end;
+    /// Line of the start.
+    out property <int> focus-line;
+    public function focus(id: string, start: int, end: int, line: int) {
+        focus-id = id;
+        focus-start = start;
+        focus-end = end;
+        focus-line = line;
+        focus-serial += 1;
+    }
+}

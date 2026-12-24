@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = ["core", "app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+
+[profile.dev]
+debug = "line-tables-only"
+
+# Reading images and compressing are too slow without it for the tests.
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# The script engine. Small is too slow for it.
+[profile.release.package.rquickjs-sys]
+opt-level = 3
+# The colors of each picture of a GIF.
+[profile.release.package.color_quant]
+opt-level = 3
+[profile.dev.package.rquickjs-sys]
+opt-level = 3

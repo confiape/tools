@@ -1,0 +1,4 @@
+Modelos para leer texto: PP-OCRv6 tiny, de PaddleOCR.
+Copyright (c) PaddlePaddle Authors. Apache License 2.0, cuyo texto está en este mismo archivo.
+https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx y https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx
+Están modificados: solo conservan las letras latinas y los signos comunes, y sus pesos están guardados en 8 bits. El cambio está en scripts/ocr-models.py.

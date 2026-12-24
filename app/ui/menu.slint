@@ -1,0 +1,617 @@
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { ActionButton, Button, FocusRing, ScrollThumb } from "controls.slint";
+import { Options, Shell, ToolGroup, ToolLink } from "shell.slint";
+
+/// Row of the menu: a category that opens and closes, a tool, or a page.
+component MenuRow inherits Rectangle {
+    in property <string> text;
+    /// Less important text after the name, if there is room.
+    in property <string> hint;
+    in property <int> count;
+    in property <bool> is-category;
+    in property <bool> expanded;
+    in property <bool> current;
+    /// Inside a category.
+    in property <bool> inner;
+    /// Has the keyboard.
+    in property <bool> active;
+    callback clicked();
+
+    height: Theme.touch ? 48px : 32px;
+    border-radius: Theme.radius;
+    background: current ? Theme.accent-bg : area.has-hover ? Theme.surface : transparent;
+
+    if root.is-category: Rectangle {
+        accessible-role: button;
+        accessible-label: root.text;
+        // The Linux library does not pass on the state, so it is said too.
+        accessible-description: (root.count == 1 ? "1 herramienta" : root.count + " herramientas") + (root.expanded ? ", desplegada" : ", plegada");
+        accessible-expandable: true;
+        accessible-expanded: root.expanded;
+        accessible-action-default => { root.clicked(); }
+        accessible-action-expand => { root.clicked(); }
+    }
+    if !root.is-category: Rectangle {
+        accessible-role: button;
+        accessible-label: root.text;
+        // Not as a selected item: Windows would then not offer to press it.
+        accessible-description: root.current ? "Abierta" : "";
+        accessible-action-default => { root.clicked(); }
+    }
+    HorizontalLayout {
+        padding-left: root.inner ? 32px : 8px;
+        padding-right: 12px;
+        spacing: 8px;
+        if root.is-category: VerticalLayout {
+            alignment: center;
+            Icon { name: root.expanded ? "expand" : "chevron"; ink: Theme.muted; }
+        }
+        Text {
+            // The hint only takes what the name leaves.
+            horizontal-stretch: root.hint == "" ? 1 : 0;
+            min-width: 0px;
+            text: root.text;
+            font-size: root.is-category && Theme.touch ? 15px : Theme.font;
+            font-weight: root.current || root.is-category ? 600 : 400;
+            color: root.current ? Theme.accent : Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.hint != "": Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            text: root.hint;
+            font-size: 13px;
+            color: Theme.muted;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if root.is-category: Text {
+            text: root.count;
+            font-size: 13px;
+            color: Theme.muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    FocusRing { active: root.active; }
+    changed active => {
+        if (self.active) {
+            self.ensure-visible(ScrollBehavior.instant);
+        }
+    }
+}
+
+/// The keyboard of a list of categories, where one can be open and shows its
+/// tools. It is one stop for Tab, and the arrows move inside.
+component MenuKeys inherits FocusScope {
+    in-out property <int> open: -1;
+    /// Position of the row with the keyboard, from 0, counting only those that are shown.
+    in-out property <int> cursor;
+    /// Rows before the first category and after the last one.
+    in property <int> leading;
+    in property <int> trailing;
+    out property <int> open-count: open >= 0 ? Shell.groups[open].tools.length : 0;
+    property <int> total: leading + Shell.groups.length + open-count + trailing;
+    /// Enter on one of the other rows, from 0.
+    callback extra(int);
+    /// Up from the first row. Says whether something else took the keyboard.
+    callback leave() -> bool;
+    focus-on-click: false;
+
+    public pure function category-row(group: int) -> int {
+        leading + group + (open >= 0 && group > open ? open-count : 0)
+    }
+    public function toggle(group: int) {
+        // The rows of the one that closes go away first, so the position is right after.
+        open = open == group ? -1 : group;
+        cursor = category-row(group);
+    }
+    /// Category of a row, or -1 if it has something else.
+    pure function group-at(row: int) -> int {
+        row < leading || row >= total - trailing ? -1 : open < 0 || row - leading <= open ? row - leading : row - leading > open + open-count ? row - leading - open-count : -1
+    }
+    pure function is-tool(row: int) -> bool {
+        open >= 0 && row - leading > open && row - leading <= open + open-count
+    }
+    key-pressed(event) => {
+        if (event.text == Key.DownArrow) {
+            cursor = min(cursor + 1, total - 1);
+            return accept;
+        }
+        if (event.text == Key.UpArrow) {
+            if (cursor > 0) {
+                cursor -= 1;
+                return accept;
+            }
+            return self.leave() ? accept : reject;
+        }
+        if (event.text == Key.Home) {
+            cursor = 0;
+            return accept;
+        }
+        if (event.text == Key.End) {
+            cursor = total - 1;
+            return accept;
+        }
+        if (event.text == Key.RightArrow) {
+            if (group-at(cursor) >= 0 && group-at(cursor) != open) {
+                toggle(group-at(cursor));
+            } else if (group-at(cursor) >= 0 && open-count > 0) {
+                cursor += 1;
+            }
+            return accept;
+        }
+        if (event.text == Key.LeftArrow) {
+            if (is-tool(cursor)) {
+                cursor = category-row(open);
+            } else if (group-at(cursor) >= 0 && group-at(cursor) == open) {
+                toggle(open);
+            }
+            return accept;
+        }
+        if (event.text == Key.Return || event.text == " ") {
+            if (is-tool(cursor)) {
+                Shell.go(Shell.groups[open].tools[cursor - leading - open - 1].id);
+            } else if (group-at(cursor) >= 0) {
+                toggle(group-at(cursor));
+            } else {
+                self.extra(cursor < leading ? cursor : leading + cursor - (total - trailing));
+            }
+            return accept;
+        }
+        reject
+    }
+}
+
+export component Navigation inherits Rectangle {
+    background: Theme.sunken;
+    // Clicks between the rows stay here.
+    TouchArea { }
+    keys := MenuKeys {
+        open <=> Shell.menu-open;
+        leading: 1;
+        trailing: 2;
+        extra(row) => { Shell.go(row == 0 ? "" : row == 1 ? "settings" : "about"); }
+        leave => { false }
+    }
+    scroll := Flickable {
+        mouse-drag-pan-enabled: false;
+        content-width: self.width;
+        content-height: max(self.height, links.preferred-height);
+        changed content-height => { self.content-y = max(self.content-y, min(0px, self.height - self.content-height)); }
+        links := VerticalLayout {
+            padding: 8px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            MenuRow { text: "Inicio"; current: Shell.route == ""; active: keys.has-focus && keys.cursor == 0; clicked => { Shell.go(""); } }
+            for group[at] in Shell.groups: VerticalLayout {
+                property <bool> is-open: Shell.menu-open == at;
+                changed is-open => {
+                    if (self.is-open) {
+                        // As much as fits of its tools, but always its own row.
+                        self.ensure-visible(ScrollBehavior.instant);
+                        row.ensure-visible(ScrollBehavior.instant);
+                    }
+                }
+                row := MenuRow {
+                    is-category: true;
+                    text: group.name;
+                    count: group.tools.length;
+                    expanded: is-open;
+                    active: keys.has-focus && keys.cursor == keys.category-row(at);
+                    clicked => { keys.toggle(at); }
+                }
+                if is-open: VerticalLayout {
+                    padding-bottom: 4px;
+                    for tool[i] in group.tools: MenuRow {
+                        inner: true;
+                        text: tool.name;
+                        current: Shell.route == tool.id;
+                        active: keys.has-focus && keys.cursor == keys.category-row(at) + 1 + i;
+                        clicked => { Shell.go(tool.id); }
+                    }
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+            MenuRow { text: "Ajustes"; current: Shell.route == "settings"; active: keys.has-focus && keys.cursor == Shell.groups.length + keys.open-count + 1; clicked => { Shell.go("settings"); } }
+            MenuRow { text: "Acerca de"; current: Shell.route == "about"; active: keys.has-focus && keys.cursor == Shell.groups.length + keys.open-count + 2; clicked => { Shell.go("about"); } }
+        }
+    }
+    ScrollThumb {
+        x: parent.width - self.width;
+        width: 10px;
+        height: parent.height;
+        content: scroll.content-height;
+        visible-size: scroll.height;
+        offset <=> scroll.content-y;
+    }
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+}
+
+/// Tools that match a search.
+export component Results inherits VerticalLayout {
+    in property <[ToolLink]> tools;
+    in-out property <int> selected;
+    callback chosen(int);
+    for tool[i] in root.tools: Rectangle {
+        property <bool> active: i == root.selected;
+        border-radius: Theme.radius;
+        background: active ? Theme.accent-bg : transparent;
+        accessible-role: list-item;
+        accessible-label: tool.name;
+        accessible-description: tool.description;
+        accessible-item-selectable: true;
+        accessible-item-selected: active;
+        accessible-action-default => { root.chosen(i); }
+        changed active => {
+            if (self.active) {
+                self.ensure-visible(ScrollBehavior.instant);
+            }
+        }
+        HorizontalLayout {
+            padding: Theme.touch ? 14px : 7px;
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 10px;
+            Text { text: tool.name; font-size: Theme.font; font-weight: 600; color: Theme.text; accessible-role: none; }
+            Text { horizontal-stretch: 1; min-width: 0px; text: tool.description; font-size: Theme.font; color: Theme.muted; overflow: elide; accessible-role: none; }
+        }
+        TouchArea {
+            mouse-cursor: pointer;
+            moved => { root.selected = i; }
+            clicked => { root.chosen(i); }
+        }
+    }
+}
+
+component ToolCard inherits Rectangle {
+    in property <ToolLink> tool;
+    in property <bool> active;
+    border-width: 1px;
+    border-color: area.has-hover ? Theme.accent : Theme.line;
+    border-radius: Theme.radius;
+    background: Theme.surface;
+    accessible-role: button;
+    accessible-label: tool.name;
+    accessible-description: tool.description;
+    accessible-action-default => { Shell.go(tool.id); }
+    VerticalLayout {
+        padding: 10px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 2px;
+        alignment: start;
+        Text { text: tool.name; font-size: Theme.font; font-weight: 600; color: Theme.text; wrap: word-wrap; accessible-role: none; }
+        Text { text: tool.description; font-size: Theme.font; color: Theme.muted; wrap: word-wrap; accessible-role: none; }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { Shell.go(tool.id); }
+    }
+    FocusRing { active: root.active; }
+    changed active => {
+        if (self.active) {
+            self.ensure-visible(ScrollBehavior.instant);
+        }
+    }
+}
+
+/// One line that the user can follow or dismiss.
+component Notice inherits Rectangle {
+    in property <string> text;
+    in property <string> action;
+    in property <string> dismiss-label;
+    callback clicked();
+    callback dismissed();
+    background: Theme.accent-bg;
+    border-radius: Theme.radius;
+    HorizontalLayout {
+        padding: 4px;
+        padding-left: 12px;
+        spacing: 8px;
+        Text { horizontal-stretch: 1; min-width: 0px; text: root.text; color: Theme.text; font-size: Theme.font; vertical-alignment: center; wrap: word-wrap; }
+        VerticalLayout { alignment: center; Button { text: root.action; control-height: Theme.small-control; clicked => { root.clicked(); } } }
+        VerticalLayout { alignment: center; Button { ghost: true; width: Theme.small-control; icon: "close"; description: root.dismiss-label; clicked => { root.dismissed(); } } }
+    }
+}
+
+export component Home inherits VerticalLayout {
+    in property <length> available;
+    property <int> columns: max(1, floor((available + 8px) / 258px));
+    property <length> column-width: (available - (columns - 1) * 8px) / columns;
+    property <int> focus-serial: Shell.home-focus;
+    changed focus-serial => { input.focus(); }
+    spacing: 10px;
+    alignment: start;
+
+    Rectangle {
+        height: Theme.touch ? 48px : 40px;
+        border-width: input.has-focus ? 2px : 1px;
+        border-color: input.has-focus ? Theme.accent : Theme.line-strong;
+        border-radius: Theme.radius;
+        background: Theme.surface;
+        TouchArea { mouse-cursor: text; clicked => { input.focus(); } }
+        Icon { x: 12px; name: "search"; ink: Theme.muted; }
+        if input.text == "" && input.preedit-text == "": Text {
+            x: 38px;
+            height: 100%;
+            text: "Buscar herramienta…";
+            font-size: 15px;
+            color: Theme.muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        input := TextInput {
+            x: 38px;
+            width: parent.width - 50px;
+            height: 100%;
+            text <=> Shell.home-query;
+            font-size: 15px;
+            color: Theme.text;
+            selection-background-color: Theme.selection;
+            selection-foreground-color: Theme.text;
+            vertical-alignment: center;
+            input-method-hints: { capitalization: CapitalizationMode.none, auto-correct: false };
+            accessible-label: "Buscar herramienta";
+            edited => { Shell.search-home(self.text); }
+            accepted => {
+                if (self.text != "" && Shell.home-results.length > 0) {
+                    Shell.go(Shell.home-results[Shell.home-result].id);
+                }
+            }
+            key-pressed(event) => {
+                if (event.text == Key.Escape && self.text != "") {
+                    Shell.back();
+                    return accept;
+                }
+                if (event.text == Key.DownArrow) {
+                    if (self.text == "") {
+                        keys.cursor = 0;
+                        keys.focus();
+                    } else if (Shell.home-results.length > 0) {
+                        Shell.home-result = mod(Shell.home-result + 1, Shell.home-results.length);
+                    }
+                    return accept;
+                }
+                if (event.text == Key.UpArrow && self.text != "" && Shell.home-results.length > 0) {
+                    Shell.home-result = mod(Shell.home-result - 1 + Shell.home-results.length, Shell.home-results.length);
+                    return accept;
+                }
+                reject
+            }
+        }
+    }
+
+    if Theme.touch && Shell.home-query == "": HorizontalLayout {
+        alignment: start;
+        ActionButton { key: "detect"; label: "Pegar y detectar"; action-icon: "paste"; clicked => { Shell.paste-and-detect(); } }
+    }
+    if Shell.offer != "" && Shell.home-query == "": Notice {
+        text: Shell.offer;
+        action: "Abrir en " + Shell.offer-tool;
+        dismiss-label: "Descartar sugerencia";
+        clicked => { Shell.paste-and-detect(); }
+        dismissed => { Shell.dismiss-offer(); }
+    }
+    if Options.notice != "" && Shell.home-query == "": Notice {
+        text: Options.notice;
+        action: "Ajustes";
+        dismiss-label: "Descartar aviso";
+        clicked => { Shell.go("settings"); }
+        dismissed => { Options.dismiss-notice(); }
+    }
+    if Shell.home-query != "" && Shell.home-results.length > 0: Results { tools: Shell.home-results; selected <=> Shell.home-result; chosen(i) => { Shell.go(Shell.home-results[i].id); } }
+    if Shell.home-query != "" && Shell.home-results.length == 0: Text {
+        text: "Sin resultados para «" + Shell.home-query + "»";
+        font-size: Theme.font;
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+    if Shell.home-query == "": VerticalLayout {
+        for group[at] in Shell.groups: VerticalLayout {
+            property <bool> is-open: Shell.home-open == at;
+            changed is-open => {
+                if (self.is-open) {
+                    // As much as fits of its tools, but always its own row.
+                    self.ensure-visible(ScrollBehavior.instant);
+                    row.ensure-visible(ScrollBehavior.instant);
+                }
+            }
+            row := MenuRow {
+                is-category: true;
+                text: group.name;
+                hint: group.hint;
+                count: group.tools.length;
+                expanded: is-open;
+                active: keys.has-focus && keys.cursor == keys.category-row(at);
+                clicked => { keys.toggle(at); }
+            }
+            if is-open: FlexboxLayout {
+                padding-top: 4px;
+                padding-bottom: 12px;
+                spacing: 8px;
+                for tool[i] in group.tools: ToolCard {
+                    width: root.column-width;
+                    tool: tool;
+                    active: keys.has-focus && keys.cursor == keys.category-row(at) + 1 + i;
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+        }
+    }
+    keys := MenuKeys {
+        height: 0px;
+        enabled: Shell.home-query == "";
+        open <=> Shell.home-open;
+        leave => {
+            input.focus();
+            true
+        }
+    }
+}
+
+/// Search over any page.
+export component Search inherits Rectangle {
+    background: Theme.backdrop;
+    init => { input.focus(); }
+    TouchArea { clicked => { Shell.back(); } }
+    VerticalLayout {
+        padding: 12px;
+        padding-top: min(parent.height * 0.12, 90px);
+        alignment: start;
+        HorizontalLayout {
+            alignment: center;
+            box := Rectangle {
+                width: min(540px, root.width - 24px);
+                height: min(content.preferred-height, root.height - 24px - min(root.height * 0.12, 90px));
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                border-radius: 10px;
+                clip: true;
+                accessible-role: groupbox;
+                accessible-label: "Buscar herramienta";
+                TouchArea { }
+                content := VerticalLayout {
+                    Rectangle {
+                        height: 46px;
+                        if input.text == "" && input.preedit-text == "": Text {
+                            x: 14px;
+                            height: 100%;
+                            text: "Buscar herramienta…";
+                            font-size: 16px;
+                            color: Theme.muted;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                        input := TextInput {
+                            x: 14px;
+                            width: parent.width - 28px;
+                            height: 100%;
+                            font-size: 16px;
+                            color: Theme.text;
+                            selection-background-color: Theme.selection;
+                            selection-foreground-color: Theme.text;
+                            vertical-alignment: center;
+                            input-method-hints: { capitalization: CapitalizationMode.none, auto-correct: false };
+                            accessible-label: "Buscar herramienta";
+                            edited => { Shell.search(self.text); }
+                            accepted => {
+                                if (Shell.results.length > 0) {
+                                    Shell.go(Shell.results[Shell.result].id);
+                                }
+                            }
+                            key-pressed(event) => {
+                                if (Shell.results.length > 0 && event.text == Key.DownArrow) {
+                                    Shell.result = mod(Shell.result + 1, Shell.results.length);
+                                    return accept;
+                                }
+                                if (Shell.results.length > 0 && event.text == Key.UpArrow) {
+                                    Shell.result = mod(Shell.result - 1 + Shell.results.length, Shell.results.length);
+                                    return accept;
+                                }
+                                // The input is the only control here, so Tab would leave the dialog.
+                                event.text == Key.Tab ? accept : reject
+                            }
+                        }
+                        Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                    }
+                    if Shell.results.length > 0: Flickable {
+                        preferred-height: min(420px, rows.preferred-height);
+                        min-height: 60px;
+                        content-width: self.width;
+                        content-height: rows.preferred-height;
+                        rows := VerticalLayout {
+                            padding: 6px;
+                            Results { tools: Shell.results; selected <=> Shell.result; chosen(i) => { Shell.go(Shell.results[i].id); } }
+                        }
+                    }
+                    if Shell.results.length == 0: HorizontalLayout {
+                        padding: 14px;
+                        Text { text: "Sin resultados para «" + input.text + "»"; font-size: Theme.font; color: Theme.muted; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Asks with which tool to open something, over any page.
+export component Chooser inherits Rectangle {
+    background: Theme.backdrop;
+    init => { keys.focus(); }
+    TouchArea { clicked => { Shell.back(); } }
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (Shell.choices.length > 0) {
+                if (event.text == Key.DownArrow || (event.text == Key.Tab && !event.modifiers.shift)) {
+                    Shell.choice = mod(Shell.choice + 1, Shell.choices.length);
+                    return accept;
+                }
+                if (event.text == Key.UpArrow || event.text == Key.Backtab) {
+                    Shell.choice = mod(Shell.choice - 1 + Shell.choices.length, Shell.choices.length);
+                    return accept;
+                }
+                if (event.text == Key.Return) {
+                    Shell.choose(Shell.choice);
+                    return accept;
+                }
+            } else if (event.text == Key.Return) {
+                Shell.back();
+                return accept;
+            }
+            // This is the only thing here that takes keys.
+            event.text == Key.Tab || event.text == Key.Backtab ? accept : reject
+        }
+    }
+    Rectangle {
+        width: min(540px, root.width - 24px);
+        height: min(content.preferred-height, root.height - 24px);
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.line-strong;
+        border-radius: 10px;
+        clip: true;
+        accessible-role: groupbox;
+        accessible-label: Shell.choices-title;
+        TouchArea { }
+        content := VerticalLayout {
+            padding: 6px;
+            HorizontalLayout {
+                padding: 10px;
+                padding-top: 8px;
+                Text { horizontal-stretch: 1; min-width: 0px; text: Shell.choices-title; font-size: 16px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+            }
+            if Shell.choices-note != "": HorizontalLayout {
+                padding: 10px;
+                padding-top: 0px;
+                Text { horizontal-stretch: 1; min-width: 0px; text: Shell.choices-note; font-size: Theme.font; color: Theme.muted; wrap: word-wrap; }
+            }
+            Flickable {
+                vertical-stretch: 1;
+                preferred-height: rows.preferred-height;
+                min-height: min(60px, rows.preferred-height);
+                content-width: self.width;
+                content-height: rows.preferred-height;
+                rows := VerticalLayout {
+                    Results { tools: Shell.choices; selected <=> Shell.choice; chosen(i) => { Shell.choose(i); } }
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                padding: 4px;
+                Button { ghost: true; text: Shell.choices.length > 0 ? "Cancelar" : "Cerrar"; clicked => { Shell.back(); } }
+            }
+        }
+    }
+}

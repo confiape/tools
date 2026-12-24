@@ -1,0 +1,26 @@
+//! Logic of every tool. Nothing here knows about the user interface toolkit:
+//! a tool is a function that describes its screen with [`ui::Ui`].
+
+pub mod child_env;
+pub mod collate;
+pub mod detect;
+pub mod encoding;
+pub mod env;
+pub mod error;
+pub mod files;
+pub mod fuzzy;
+pub mod js;
+pub mod json;
+pub mod media;
+pub mod net;
+pub mod registry;
+pub mod script;
+pub mod shell;
+pub mod text;
+pub mod tools;
+pub mod ui;
+pub mod warnings;
+pub mod xml;
+pub mod yaml;
+
+pub use error::{Error, Result};

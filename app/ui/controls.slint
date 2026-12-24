@@ -1,0 +1,423 @@
+import { Theme } from "theme.slint";
+import { Icon } from "icons.slint";
+import { App } from "types.slint";
+
+/// Ring around the control that has the keyboard focus.
+export component FocusRing inherits Rectangle {
+    in property <bool> active;
+    in property <length> radius: Theme.radius;
+    if active: Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-width: 2px;
+        border-color: Theme.accent;
+        border-radius: root.radius + 2px;
+    }
+}
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    /// Without border nor background.
+    in property <bool> ghost;
+    /// The main button of a tool.
+    in property <bool> main;
+    in property <bool> enabled: true;
+    in property <color> ink: main ? Theme.bg : Theme.text;
+    in property <string> description: text;
+    in property <length> control-height: ghost ? Theme.small-control : Theme.control;
+    in property <TextHorizontalAlignment> alignment: TextHorizontalAlignment.center;
+    callback clicked();
+
+    height: control-height;
+    min-width: self.preferred-width;
+    border-radius: Theme.radius;
+    border-width: ghost ? 0px : 1px;
+    border-color: touch.has-hover && enabled ? Theme.accent : Theme.line-strong;
+    background: main ? (touch.has-hover && enabled ? Theme.accent.mix(Theme.text, 85%) : Theme.accent) : !ghost ? Theme.surface : (touch.has-hover && enabled ? Theme.sunken : transparent);
+    opacity: enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: description;
+    accessible-enabled: enabled;
+    accessible-action-default => { touch.clicked(); }
+
+    HorizontalLayout {
+        padding-left: root.text == "" ? 6px : root.ghost ? 8px : 12px;
+        padding-right: self.padding-left;
+        spacing: 6px;
+        alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon { name: root.icon; ink: root.ink; }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.ink;
+            font-size: Theme.font;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    FocusRing { active: keys.has-focus; }
+}
+
+/// Button that confirms its result, or tells why it failed, in place.
+export component ActionButton inherits Button {
+    in property <string> key;
+    in property <string> label;
+    in property <string> action-icon;
+    in property <bool> icon-only;
+    property <bool> mine: App.feedback-key != "" && App.feedback-key == key;
+    ghost: true;
+    icon: mine ? (App.feedback-ok ? "check" : "close") : action-icon;
+    text: mine && (!icon-only || !App.feedback-ok) ? App.feedback-text : icon-only ? "" : label;
+    ink: mine ? (App.feedback-ok ? Theme.accent : Theme.danger) : self.main ? Theme.bg : Theme.text;
+}
+
+export component Check inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> description: text;
+    callback toggled(bool);
+    property <length> box: Theme.touch ? 20px : 16px;
+
+    height: Theme.touch ? 40px : 32px;
+    accessible-role: checkbox;
+    accessible-label: description;
+    accessible-checkable: true;
+    accessible-checked: checked;
+    accessible-enabled: enabled;
+    accessible-action-default => { touch.clicked(); }
+
+    HorizontalLayout {
+        spacing: 7px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            mark := Rectangle {
+                width: root.box;
+                height: root.box;
+                border-radius: 4px;
+                border-width: root.checked ? 0px : 1.5px;
+                border-color: touch.has-hover ? Theme.accent : Theme.line-strong;
+                background: root.checked ? (root.enabled ? Theme.accent : Theme.line-strong) : Theme.surface;
+                if root.checked: Icon { name: "check"; size: root.box - 3px; ink: Theme.surface; }
+                FocusRing { active: keys.has-focus; radius: 4px; }
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.muted;
+            font-size: Theme.font;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.toggled(!root.checked); }
+    }
+
+    keys := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == " " || event.text == Key.Return) {
+                root.toggled(!root.checked);
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+component Option inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+    height: Theme.touch ? 38px : 28px;
+    border-radius: 4px;
+    border-width: selected ? 1px : 0px;
+    border-color: Theme.line-strong;
+    background: selected ? Theme.surface : transparent;
+    accessible-role: radio-button;
+    accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: selected;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: Theme.touch ? 12px : 10px;
+        padding-right: self.padding-left;
+        Text {
+            text: root.text;
+            color: root.selected || area.has-hover ? Theme.text : Theme.muted;
+            font-size: Theme.font;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            accessible-role: none;
+        }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Segmented inherits HorizontalLayout {
+    in property <string> label;
+    in property <bool> show-label;
+    in property <[string]> options;
+    in property <int> selected;
+    /// Width for all of it.
+    in property <length> available: 10000px;
+    callback chosen(int);
+    spacing: 8px;
+    accessible-role: radio-group;
+    accessible-label: label;
+    if root.show-label: Text {
+        text: root.label;
+        color: Theme.muted;
+        font-size: Theme.font;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    Rectangle {
+        // A wrapping layout asks for about as much width as height, so it is
+        // only used when the options do not fit in one line.
+        width: fits ? one-line.preferred-width : root.available - (root.show-label ? 90px : 0px);
+        property <bool> fits: one-line.preferred-width + (root.show-label ? 90px : 0px) <= root.available;
+        background: Theme.sunken;
+        border-width: 1px;
+        border-color: Theme.line;
+        border-radius: Theme.radius;
+        one-line := HorizontalLayout {
+            x: 0px;
+            y: 0px;
+            width: self.preferred-width;
+            height: 1px;
+            visible: false;
+            padding: 3px;
+            spacing: 2px;
+            for option in root.options: Rectangle {
+                HorizontalLayout {
+                    padding-left: Theme.touch ? 12px : 10px;
+                    padding-right: self.padding-left;
+                    Text { text: option; font-size: Theme.font; accessible-role: none; }
+                }
+            }
+        }
+        if fits: HorizontalLayout {
+            padding: 3px;
+            spacing: 2px;
+            for option[i] in root.options: Option {
+                text: option;
+                selected: i == root.selected;
+                clicked => { root.chosen(i); }
+            }
+        }
+        if !fits: FlexboxLayout {
+            padding: 3px;
+            spacing: 2px;
+            for option[i] in root.options: Option {
+                text: option;
+                selected: i == root.selected;
+                clicked => { root.chosen(i); }
+            }
+        }
+        keys := FocusScope {
+            focus-on-click: false;
+            key-pressed(event) => {
+                if (event.text == Key.LeftArrow && root.selected > 0) {
+                    root.chosen(root.selected - 1);
+                    return accept;
+                }
+                if (event.text == Key.RightArrow && root.selected < root.options.length - 1) {
+                    root.chosen(root.selected + 1);
+                    return accept;
+                }
+                reject
+            }
+        }
+        FocusRing { active: keys.has-focus; }
+    }
+}
+
+/// Drop-down list.
+export component Select inherits HorizontalLayout {
+    in property <string> label;
+    in property <[string]> options;
+    in property <int> selected;
+    callback chosen(int);
+    spacing: 8px;
+    accessible-role: combobox;
+    accessible-label: label;
+    accessible-value: options[selected];
+    accessible-action-default => { popup.show(); }
+    if root.label != "": Text {
+        text: root.label;
+        color: Theme.muted;
+        font-size: Theme.font;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    box := Rectangle {
+        height: Theme.control;
+        min-width: 90px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: area.has-hover ? Theme.accent : Theme.line-strong;
+        border-radius: Theme.radius;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 8px;
+            spacing: 6px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.options[root.selected];
+                color: Theme.text;
+                font-size: Theme.font;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+            VerticalLayout {
+                alignment: center;
+                Icon { name: "expand"; size: 14px; ink: Theme.muted; }
+            }
+        }
+        area := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { popup.show(); }
+        }
+        keys := FocusScope {
+            focus-on-click: false;
+            key-pressed(event) => {
+                if (event.text == Key.UpArrow && root.selected > 0) {
+                    root.chosen(root.selected - 1);
+                    return accept;
+                }
+                if (event.text == Key.DownArrow && root.selected < root.options.length - 1) {
+                    root.chosen(root.selected + 1);
+                    return accept;
+                }
+                if (event.text == Key.Return || event.text == " ") {
+                    popup.show();
+                    return accept;
+                }
+                reject
+            }
+        }
+        FocusRing { active: keys.has-focus; }
+
+        popup := PopupWindow {
+            property <length> option-height: Theme.touch ? 42px : 30px;
+            x: 0px;
+            y: box.height + 2px;
+            width: max(box.width, 170px);
+            height: min(root.options.length * option-height + 8px, 330px);
+            close-policy: PopupClosePolicy.close-on-click-outside;
+            Rectangle {
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.line-strong;
+                border-radius: Theme.radius;
+                clip: true;
+                Flickable {
+                    x: 4px;
+                    y: 4px;
+                    width: parent.width - 8px;
+                    height: parent.height - 8px;
+                    content-height: root.options.length * popup.option-height;
+                    for option[i] in root.options: Rectangle {
+                        y: i * popup.option-height;
+                        height: popup.option-height;
+                        border-radius: 4px;
+                        background: choice.has-hover ? Theme.sunken : i == root.selected ? Theme.accent-bg : transparent;
+                        accessible-role: list-item;
+                        accessible-label: option;
+                        accessible-action-default => { choice.clicked(); }
+                        Text {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            height: 100%;
+                            text: option;
+                            color: i == root.selected ? Theme.accent : Theme.text;
+                            font-size: Theme.font;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+                        choice := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                // The other way round, the popup is gone before it can tell.
+                                root.chosen(i);
+                                popup.close();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Thin bar that shows, and moves, the position of a Flickable.
+export component ScrollThumb inherits Rectangle {
+    in property <length> content;
+    in property <length> visible-size;
+    in-out property <length> offset;
+    in property <bool> horizontal;
+    property <bool> needed: content > visible-size + 1px;
+    property <length> track: horizontal ? root.width : root.height;
+    property <length> size: max(28px, track * (visible-size / max(content, 1px)));
+    property <length> place: (track - size) * (-offset / max(content - visible-size, 1px));
+    property <length> grab;
+
+    if needed: Rectangle {
+        x: root.horizontal ? root.place : 2px;
+        y: root.horizontal ? 2px : root.place;
+        width: root.horizontal ? root.size : parent.width - 4px;
+        height: root.horizontal ? parent.height - 4px : root.size;
+        border-radius: 3px;
+        background: area.pressed || area.has-hover ? Theme.muted : Theme.line-strong.with-alpha(0.7);
+        area := TouchArea {
+            changed pressed => {
+                if (self.pressed) {
+                    root.grab = root.horizontal ? self.mouse-x : self.mouse-y;
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.offset = -((root.place + (root.horizontal ? self.mouse-x : self.mouse-y) - root.grab) / max(root.track - root.size, 1px)
+                        * (root.content - root.visible-size)).clamp(0px, root.content - root.visible-size);
+                }
+            }
+        }
+    }
+}

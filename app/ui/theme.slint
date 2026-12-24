@@ -1,0 +1,38 @@
+import { Palette } from "std-widgets.slint";
+
+export enum ThemeChoice { system, light, dark }
+
+/// Colours and sizes shared by every component.
+export global Theme {
+    in-out property <ThemeChoice> choice: ThemeChoice.system;
+    /// Bigger controls for fingers.
+    in property <bool> touch: false;
+    in property <string> mono: "monospace";
+
+    out property <bool> dark: choice == ThemeChoice.dark || (choice == ThemeChoice.system && Palette.color-scheme == ColorScheme.dark);
+
+    out property <color> bg: dark ? #121816 : #f3f5f3;
+    out property <color> surface: dark ? #1a2220 : #ffffff;
+    out property <color> sunken: dark ? #0d1211 : #e9ecea;
+    out property <color> text: dark ? #e4e9e6 : #17201d;
+    out property <color> muted: dark ? #97a49f : #56635e;
+    out property <color> line: dark ? #2b3633 : #d5dbd8;
+    out property <color> line-strong: dark ? #4b5a55 : #a3aeaa;
+    out property <color> accent: dark ? #56cfa6 : #0a7352;
+    out property <color> accent-bg: dark ? #18372d : #dcefe7;
+    out property <color> danger: dark ? #f49488 : #a82a1f;
+    out property <color> danger-bg: dark ? #371c19 : #f9e6e3;
+    out property <color> warning: dark ? #dcab52 : #9a6200;
+    out property <color> warning-bg: dark ? #302713 : #f7edd6;
+    // Without its transparency, it is also the colour of the handles of Android.
+    out property <color> selection: accent.with-alpha(0.3);
+    out property <color> backdrop: #00000073;
+
+    out property <length> radius: 6px;
+    out property <length> gap: 14px;
+    out property <length> font: 14px;
+    out property <length> mono-font: 13px;
+    out property <length> edit-font: touch ? 16px : 13px;
+    out property <length> control: touch ? 40px : 34px;
+    out property <length> small-control: touch ? 40px : 28px;
+}

@@ -1,0 +1,68 @@
+import { Theme, ThemeChoice } from "theme.slint";
+import { Check, Segmented, Select } from "controls.slint";
+import { Options, Shell } from "shell.slint";
+
+/// A setting with what it does below.
+component Setting inherits VerticalLayout {
+    in property <string> hint;
+    in property <string> note;
+    in property <bool> failed;
+    spacing: 4px;
+    alignment: start;
+    HorizontalLayout {
+        alignment: start;
+        @children
+    }
+    if root.hint != "": HorizontalLayout {
+        alignment: start;
+        Text { max-width: 560px; text: root.hint; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+    }
+    if root.note != "": HorizontalLayout {
+        alignment: start;
+        Text { max-width: 560px; text: root.note; color: root.failed ? Theme.danger : Theme.accent; font-size: 13px; wrap: word-wrap; }
+    }
+}
+
+export component SettingsPage inherits VerticalLayout {
+    in property <length> available;
+    spacing: 18px;
+    alignment: start;
+    Setting {
+        Segmented {
+            label: "Tema";
+            show-label: true;
+            available: root.available;
+            options: ["Del sistema", "Claro", "Oscuro"];
+            selected: Theme.choice == ThemeChoice.system ? 0 : Theme.choice == ThemeChoice.light ? 1 : 2;
+            chosen(i) => { Shell.set-theme(i == 0 ? ThemeChoice.system : i == 1 ? ThemeChoice.light : ThemeChoice.dark); }
+        }
+    }
+    if Options.is-desktop: Setting {
+        hint: "En la página de inicio, sugiere una herramienta para lo que copiaste. Solo mira el portapapeles cuando esa página está delante, y no guarda ni muestra su contenido.";
+        Check { text: "Sugerir según el portapapeles"; checked: Options.clipboard; toggled(on) => { Options.set-clipboard(on); } }
+    }
+    if Options.is-desktop: Setting {
+        hint: Options.system-chooses-shortcut
+            ? "Trae la ventana al frente, lista para buscar. Propone Ctrl+Mayús+Espacio, pero el sistema te pregunta y decide las teclas. Solo funciona mientras Tools está abierta o en la bandeja."
+            : "Trae la ventana al frente, lista para buscar. Solo funciona mientras Tools está abierta o en la bandeja.";
+        note: Options.shortcut ? Options.shortcut-note : "";
+        failed: Options.shortcut-failed;
+        Check { text: "Atajo global"; checked: Options.shortcut; toggled(on) => { Options.set-shortcut(on, Options.shortcut-choice); } }
+        if Options.shortcut && !Options.system-chooses-shortcut: HorizontalLayout {
+            padding-left: 16px;
+            Select { label: "Teclas"; options: Options.shortcuts; selected: Options.shortcut-choice; chosen(i) => { Options.set-shortcut(true, i); } }
+        }
+    }
+    if Options.is-desktop: Setting {
+        hint: "Al cerrar la ventana, Tools sigue abierta con un icono en la bandeja del sistema. Para terminarla, elige Salir en el menú del icono.";
+        note: Options.tray-note;
+        failed: true;
+        Check { text: "Seguir en la bandeja al cerrar"; checked: Options.tray; toggled(on) => { Options.set-tray(on); } }
+    }
+    if Options.is-desktop: Setting {
+        hint: "Al iniciar tu sesión, Tools empieza oculta en la bandeja. Si no hay bandeja, muestra la ventana.";
+        note: Options.autostart-note;
+        failed: true;
+        Check { text: "Iniciar con el sistema"; checked: Options.autostart; toggled(on) => { Options.set-autostart(on); } }
+    }
+}

@@ -1,0 +1,90 @@
+import { SectionData } from "types.slint";
+import { ThemeChoice } from "theme.slint";
+
+export struct ToolLink {
+    id: string,
+    name: string,
+    description: string,
+}
+
+export struct ToolGroup {
+    name: string,
+    /// Names of some of its tools.
+    hint: string,
+    tools: [ToolLink],
+}
+
+/// State of the window that Rust controls.
+export global Shell {
+    in property <[ToolGroup]> groups;
+    /// Tool on the screen, "about", "settings", or "" for the start page.
+    in property <string> route;
+    in property <string> title;
+    in property <bool> drawer;
+    in property <bool> palette;
+    in property <[ToolLink]> results;
+    in-out property <int> result;
+    /// Open category of the side menu and of the start page, or -1. Only one at a time in each.
+    in-out property <int> menu-open: -1;
+    in-out property <int> home-open: -1;
+    /// Search of the start page.
+    in-out property <string> home-query;
+    in property <[ToolLink]> home-results;
+    in-out property <int> home-result;
+    /// Changes when that search must take the keyboard.
+    in-out property <int> home-focus;
+    in property <[SectionData]> sections;
+    in property <string> version;
+    in property <string> platform;
+    in property <string> alarm;
+    in property <string> alarm-tool;
+    /// Changes when the page must go back to the top.
+    in property <int> page-serial;
+    /// Tools for something that came from outside, or a note about why there are none.
+    in property <bool> chooser;
+    in property <string> choices-title;
+    in property <string> choices-note;
+    in property <[ToolLink]> choices;
+    in-out property <int> choice;
+    /// What the clipboard has, and the tool for it. Never the content.
+    in property <string> offer;
+    in property <string> offer-tool;
+
+    callback go(string);
+    callback open-drawer();
+    callback open-palette();
+    /// Closes what is open, or goes to the previous tool. False when there is nothing left.
+    callback back() -> bool;
+    callback search(string);
+    callback search-home(string);
+    callback cycle-theme();
+    callback set-theme(ThemeChoice);
+    callback dismiss-alarm();
+    callback choose(int);
+    callback paste-and-detect();
+    callback dismiss-offer();
+}
+
+/// What only computers have.
+export global Options {
+    in property <bool> is-desktop;
+    in property <bool> clipboard;
+    in property <bool> shortcut;
+    in property <int> shortcut-choice;
+    in property <[string]> shortcuts;
+    in property <bool> system-chooses-shortcut;
+    in property <string> shortcut-note;
+    in property <bool> shortcut-failed;
+    in property <bool> tray;
+    in property <string> tray-note;
+    in property <bool> autostart;
+    in property <string> autostart-note;
+    /// Shown once in the start page.
+    in property <string> notice;
+
+    callback set-clipboard(bool);
+    callback set-shortcut(bool, int);
+    callback set-tray(bool);
+    callback set-autostart(bool);
+    callback dismiss-notice();
+}

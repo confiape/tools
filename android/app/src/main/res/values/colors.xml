@@ -1,0 +1,4 @@
+<resources>
+    <!-- Same values as bg in ui/theme.slint. -->
+    <color name="background">#F3F5F3</color>
+</resources>

@@ -39,7 +39,7 @@ impl Env for Place {
 
     fn save_download(&self, file: &Path, name: &str, _: Option<&str>) -> Result<SavedFile, MediaError> {
         let path = save_into(&self.root.join("Descargas"), file, name).map_err(|error| MediaError::from_io(&error))?;
-        Ok(SavedFile { name: path.file_name().unwrap().to_string_lossy().into(), path: Some(path) })
+        Ok(SavedFile { name: path.file_name().unwrap().to_string_lossy().into(), path: Some(path), uri: None })
     }
 
     fn set_transferring(&self, active: bool) {

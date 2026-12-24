@@ -17,6 +17,7 @@ use crate::files::{Task, media as local};
 use crate::js;
 use crate::media::{self, Backend, ErrorCode, Format, Job, Jobs, ListLink, MediaError, MediaInfo, Progress, Quality, Saver, Stage, Telluride};
 use crate::tools::video_list::{self, List};
+use crate::tools::saved::Opener;
 use crate::ui::{Event, Ui};
 
 /// The first web address in the text: phones often share it after the title.
@@ -120,6 +121,16 @@ struct Session {
 impl Session {
     fn is_busy(&self) -> bool {
         matches!(self.phase, Phase::Searching | Phase::Downloading)
+    }
+
+    /// The one of a row of the list, or the only one.
+    fn file(&self, at: Option<usize>) -> Option<SavedFile> {
+        at.map_or(self.saved.as_ref(), |at| self.list.as_ref()?.file(at)).cloned()
+    }
+
+    /// Those that can be opened now.
+    fn files(&self) -> Vec<SavedFile> {
+        self.list.as_ref().map_or_else(|| self.saved.iter().cloned().collect(), List::files)
     }
 
     fn set_text(&mut self, text: &str) {
@@ -316,6 +327,7 @@ fn download(env: &Arc<dyn Env>, format: Format) {
     run(Phase::Done, Phase::Ready, move |job| {
         let _awake = Awake::new(&*env);
         let saved = save(&env, &url, None, format, job)?;
+        env.finished("Descarga terminada", std::slice::from_ref(&saved));
         session().saved = Some(saved);
         Ok(())
     });
@@ -341,12 +353,18 @@ fn download_list(env: &Arc<dyn Env>, format: Format) {
                 change(list);
             }
         };
-        video_list::run(job, &change, &|url| {
+        let new = std::cell::RefCell::new(Vec::new());
+        let result = video_list::run(job, &change, &|url| {
             session().progress = None;
             let saved = save(&env, url, Some(&folder), format, job)?;
-            session().saved = Some(saved);
-            Ok(())
-        })
+            session().saved = Some(saved.clone());
+            new.borrow_mut().push(saved.clone());
+            Ok(saved)
+        });
+        if result.is_ok() && !new.borrow().is_empty() {
+            env.finished("Lista descargada", &new.borrow());
+        }
+        result
     });
 }
 
@@ -383,14 +401,13 @@ fn show_formats(ui: &mut Ui, id: &str, label: &str, enabled: bool) {
 
 #[derive(Default)]
 struct State {
-    /// Failure to open the saved file.
-    open_error: Option<String>,
+    opener: Opener,
     /// Address that came from another application during a download.
     waiting: Option<String>,
 }
 
 pub fn show(ui: &mut Ui) {
-    let State { mut open_error, mut waiting } = ui.state();
+    let State { mut opener, mut waiting } = ui.state();
     let env = ui.env.clone();
     let known = session().text.clone();
     ui.default_text("url", &known);
@@ -422,13 +439,7 @@ pub fn show(ui: &mut Ui) {
     } else if ui.clicked("download-list") {
         download_list(&env, chosen_format(ui));
     }
-    let folder = ui.clicked("open-folder");
-    if folder || ui.clicked("open") {
-        let path = session().saved.as_ref().and_then(|saved| saved.path.clone());
-        open_error = path.and_then(|path| env.open_file(&path, folder).err()).map(|error| error.to_string());
-    } else if !matches!(ui.event_of(""), Some(Event::Tick)) {
-        open_error = None;
-    }
+    opener.update(ui, |at| session().file(at), || session().files());
 
     let mut session = session();
     let is_busy = session.is_busy();
@@ -523,25 +534,15 @@ pub fn show(ui: &mut Ui) {
             true
         }
     };
-    if let Some(saved) = session.saved.as_ref().filter(|_| has_new) {
-        if saved.path.is_some() {
-            ui.flow(|ui| {
-                if session.list.is_none() {
-                    ui.button("open", "Abrir archivo", "file");
-                }
-                ui.button("open-folder", "Abrir carpeta", "search");
-            });
-        }
-        if let Some(error) = &open_error {
-            ui.error(&Error::new(format!("No se pudo abrir: {error}")), "");
-        }
+    if has_new {
+        opener.show_actions(ui, &session.files(), "");
     }
     if let Some(list) = &session.list {
         list.show_rows(ui, is_busy);
     }
     ui.note("Solo videos públicos, sin iniciar sesión. Funciona con YouTube, Instagram, X, Facebook, TikTok, clips de Twitch y otros sitios. Descarga únicamente lo que tengas permiso para guardar.");
     drop(session);
-    ui.keep(State { open_error, waiting });
+    ui.keep(State { opener, waiting });
 }
 
 #[cfg(test)]

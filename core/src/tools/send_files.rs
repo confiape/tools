@@ -1,9 +1,7 @@
 //! Screen of `net::send`. The work lives in the state, so it ends when the tool is closed.
 
-use std::path::PathBuf;
 use std::time::Instant;
 
-use crate::env::SavedFile;
 use crate::error::Error;
 use crate::js;
 use crate::net::Task;
@@ -11,9 +9,10 @@ use crate::net::send::discover::{self, Peer};
 use crate::net::send::receive::{self, Options, Phase as In, State as Receiving};
 use crate::net::send::transmit::{self, Content, Phase as Out, Request};
 use crate::net::send::{Offer, PORT, Progress};
-use crate::ui::{Cell, Event, Row, Tone, Ui};
+use crate::ui::{Cell, Row, Tone, Ui};
 
 use super::file_panel::{Accepts, Files, MAX_ROWS, count, show_progress, size};
+use super::saved::Opener;
 use super::net_panel::{self, Gate, REFRESH};
 
 const ACCEPTS: Accepts = Accepts { label: "Elige los archivos", extensions: &[], several: true, folders: false };
@@ -27,16 +26,13 @@ struct State {
     /// To know how fast it goes.
     started: Option<Instant>,
     error: Option<Error>,
-    open_error: Option<String>,
+    opener: Opener,
     /// For each thing that needs the local network.
     gates: [Gate; 3],
 }
 
 pub fn show(ui: &mut Ui) {
     let mut state: State = ui.state();
-    if !matches!(ui.event_of(""), Some(Event::Tick)) {
-        state.open_error = None;
-    }
     let is_sending = state.sending.as_ref().is_some_and(|task| !task.is_done());
     let is_receiving = state.receiving.as_ref().is_some_and(|task| !task.is_done());
     // Changing sides would stop what is going on.
@@ -192,11 +188,8 @@ fn show_receive(ui: &mut Ui, state: &mut State) {
             task.look(|state| state.decision = Some(answer));
         }
     }
-    let shows_folder = ui.clicked("open-folder");
-    if shows_folder || ui.clicked("open") {
-        let path = state.receiving.as_ref().and_then(|task| task.look(|state| state.files.last().and_then(|file| file.path.clone())));
-        state.open_error = path.and_then(|path| ui.env.open_file(&path, shows_folder).err()).map(|error| error.to_string());
-    }
+    let files = state.receiving.as_ref().map(|task| task.look(|state| state.files.clone())).unwrap_or_default();
+    state.opener.update_with(ui, &files);
 
     let current = state.receiving.as_ref().map(|task| (task.look(|state| state.clone()), task.is_done()));
     let Some((receiving, is_done)) = current else {
@@ -263,9 +256,8 @@ fn show_receive(ui: &mut Ui, state: &mut State) {
     if let Some(text) = &receiving.text {
         ui.output("Texto recibido", text.as_str()).lines(10);
     }
-    show_saved(ui, &receiving.files);
-    if let Some(error) = &state.open_error {
-        ui.error(&Error::new(format!("No se pudo abrir: {error}")), "");
+    if !receiving.files.is_empty() {
+        state.opener.show(ui, &receiving.files);
     }
     show_start(ui, "Recibir más");
     state.gates[2].show(ui);
@@ -275,23 +267,6 @@ fn show_start(ui: &mut Ui, label: &str) {
     ui.flow(|ui| {
         ui.button("receive", label, "").main();
     });
-}
-
-fn show_saved(ui: &mut Ui, files: &[SavedFile]) {
-    if files.is_empty() {
-        return;
-    }
-    let row = |file: &SavedFile| Row::from(vec![Cell::new(&file.name)]);
-    ui.table("saved", &[], &[1.0], files.iter().take(MAX_ROWS).map(row).collect());
-    let path: Option<&PathBuf> = files.last().and_then(|file| file.path.as_ref());
-    if path.is_some() {
-        ui.flow(|ui| {
-            if files.len() == 1 {
-                ui.button("open", "Abrir archivo", "file");
-            }
-            ui.button("open-folder", "Abrir carpeta", "folder");
-        });
-    }
 }
 
 #[cfg(test)]

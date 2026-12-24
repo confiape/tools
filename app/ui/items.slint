@@ -243,6 +243,31 @@ component CellView inherits HorizontalLayout {
     }
 }
 
+/// Makes a whole row a button. It is not an item of a list, which on Windows can be chosen but not pressed.
+component RowButton inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+    width: 100%;
+    height: 100%;
+    border-radius: 4px;
+    background: touch.pressed ? Theme.accent-bg : touch.has-hover ? Theme.sunken : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    FocusRing { active: keys.has-focus; radius: 4px; }
+}
+
 component Table inherits VerticalLayout {
     in property <ItemData> item;
     in property <length> available;
@@ -260,7 +285,10 @@ component Table inherits VerticalLayout {
     }
     for row[r] in root.item.rows: Rectangle {
         background: row.tone == Tone.accent ? Theme.accent-bg : row.tone == Tone.warning ? Theme.warning-bg : row.tone == Tone.danger ? Theme.danger-bg : transparent;
+        min-height: row.action != "" && Theme.touch ? 44px : 0px;
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+        // Under the cells, which can have their own buttons.
+        if row.action != "": RowButton { label: row.label; clicked => { App.clicked(row.action); } }
         HorizontalLayout {
             padding-top: 5px;
             padding-bottom: 6px;

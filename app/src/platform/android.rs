@@ -129,23 +129,70 @@ pub fn download_folder() -> Option<PathBuf> {
 }
 
 pub fn save_download(file: &Path, name: &str, folder: Option<&str>) -> Result<SavedFile, MediaError> {
-    if let Some(folder) = folder {
-        let saved = publish(file, name, folder).map_err(|error| MediaError::with_detail(ErrorCode::CannotSave, error))?;
-        return Ok(SavedFile { name: saved.name, path: None });
-    }
-    let saved = call(|env, activity| {
-        let path = JString::new(env, file.to_string_lossy())?;
-        let name = JString::new(env, name)?;
-        let args = [JValue::Object(&path), JValue::Object(&name)];
-        let saved = env.call_method(activity, jni_str!("copyToDownloads"), jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"), &args)?.l()?;
-        Ok(env.cast_local::<JString>(saved)?.to_string())
-    });
-    // The file belongs to the media library of the system, so it is not opened from here.
-    saved.map(|name| SavedFile { name, path: None }).map_err(|error| MediaError::with_detail(ErrorCode::CannotSave, error))
+    let saved = publish(file, name, folder.unwrap_or_default());
+    saved.map(SavedFile::from).map_err(|error| MediaError::with_detail(ErrorCode::CannotSave, error))
 }
 
-pub fn open_file(_file: &Path, _folder: bool) -> std::io::Result<()> {
-    Err(std::io::ErrorKind::Unsupported.into())
+/// Calls something that returns why it failed, or null.
+fn attempt(action: impl FnOnce(&mut Env, &JObject) -> JniResult<Option<String>>) -> Result<(), String> {
+    match call(action) {
+        Ok(None) => Ok(()),
+        Ok(Some(reason)) => Err(reason),
+        Err(error) => {
+            eprintln!("tools-slint: {error}");
+            Err("el sistema no lo permitió".into())
+        }
+    }
+}
+
+fn reason(env: &mut Env, value: JObject) -> JniResult<Option<String>> {
+    Ok(text(&env.cast_local::<JString>(value)?))
+}
+
+pub fn open_saved(file: &SavedFile) -> Result<(), String> {
+    let uri = file.uri.as_deref().ok_or("no se sabe dónde está")?;
+    attempt(|env, activity| {
+        let uri = JString::new(env, uri)?;
+        let result = env.call_method(activity, jni_str!("openSaved"), jni_sig!("(Ljava/lang/String;)Ljava/lang/String;"), &[JValue::Object(&uri)])?.l()?;
+        reason(env, result)
+    })
+}
+
+/// Android has a single place for what is saved.
+pub fn show_saved(_file: &SavedFile) -> Result<(), String> {
+    attempt(|env, activity| {
+        let result = env.call_method(activity, jni_str!("showDownloads"), jni_sig!("()Ljava/lang/String;"), &[])?.l()?;
+        reason(env, result)
+    })
+}
+
+pub fn share_saved(files: &[SavedFile]) -> Result<(), String> {
+    attempt(|env, activity| {
+        let uris: Vec<&str> = files.iter().filter_map(|file| file.uri.as_deref()).collect();
+        let array = JObjectArray::<JString>::new(env, uris.len(), JString::null())?;
+        for (at, uri) in uris.iter().enumerate() {
+            let uri = JString::new(env, uri)?;
+            array.set_element(env, at, &uri)?;
+        }
+        let result = env.call_method(activity, jni_str!("shareSaved"), jni_sig!("([Ljava/lang/String;)Ljava/lang/String;"), &[JValue::Object(&array)])?.l()?;
+        reason(env, result)
+    })
+}
+
+/// A notification, if the user is in another application. Pressing it opens the only file.
+pub fn finished(title: &str, files: &[SavedFile]) {
+    let (detail, uri) = match files {
+        [file] => (file.name.clone(), file.uri.as_deref().filter(|_| !tools_core::files::names::is_program(&file.name))),
+        _ => (format!("{} archivos en Descargas", files.len()), None),
+    };
+    report(call(|env, activity| {
+        let args = [JString::new(env, title)?, JString::new(env, detail)?, match uri {
+            Some(uri) => JString::new(env, uri)?,
+            None => JString::null(),
+        }];
+        let args = [JValue::Object(&args[0]), JValue::Object(&args[1]), JValue::Object(&args[2])];
+        env.call_method(activity, jni_str!("finished"), jni_sig!("(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V"), &args).map(drop)
+    }));
 }
 
 pub fn mono_font() -> String {
@@ -360,15 +407,18 @@ extern "system" fn Java_com_warren_tools_slint_MainActivity_filesPicked<'local>(
 extern "system" fn Java_com_warren_tools_slint_MainActivity_fileSaved<'local>(
     mut env: EnvUnowned<'local>,
     _activity: JObject<'local>,
-    name: JString<'local>,
+    file: JString<'local>,
     error: JString<'local>,
 ) {
     env.with_env(|_| -> JniResult<()> {
-        let saved = match (text(&name), text(&error)) {
+        let saved = match (text(&file), text(&error)) {
             (_, Some(error)) => Saved::Failed(error),
             (None, None) => Saved::Cancelled,
-            _ if saves_to_downloads() => Saved::InDownloads,
-            _ => Saved::Done,
+            (Some(file), None) => {
+                let (uri, name) = file.split_once('\n').unwrap_or(("", &file));
+                let file = SavedFile { name: name.to_owned(), path: None, uri: Some(uri.to_owned()).filter(|uri| !uri.is_empty()) };
+                if saves_to_downloads() { Saved::InDownloads(file) } else { Saved::Done(file) }
+            }
         };
         if let Some(deliver) = lock(&SAVED).take() {
             deliver(saved);

@@ -123,7 +123,7 @@ pub fn save_download(file: &Path, name: &str, folder: Option<&str>) -> Result<Sa
     let folder = folder.map_or(downloads.clone(), |folder| downloads.join(folder));
     let path = save_into(&folder, file, name).map_err(|error| MediaError::from_io(&error))?;
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    Ok(SavedFile { name, path: Some(path) })
+    Ok(SavedFile { name, path: Some(path), uri: None })
 }
 
 #[cfg(not(windows))]
@@ -166,12 +166,18 @@ fn downloads() -> Option<PathBuf> {
     path.or_else(|| Some(home()?.join("Downloads")))
 }
 
-/// Opens a file with its usual program, or shows it in its folder.
-pub fn open_file(file: &Path, folder: bool) -> io::Result<()> {
-    if !file.exists() {
-        return Err(io::Error::new(io::ErrorKind::NotFound, "el archivo se movió o se borró"));
-    }
-    if folder { show_in_folder(file) } else { open(file.as_os_str()) }
+fn existing(file: &SavedFile) -> Result<&Path, String> {
+    file.path.as_deref().filter(|path| path.exists()).ok_or_else(|| "el archivo se movió o se borró".into())
+}
+
+/// Opens a file with its usual program.
+pub fn open_saved(file: &SavedFile) -> Result<(), String> {
+    open(existing(file)?.as_os_str()).map_err(|error| error.to_string())
+}
+
+/// Shows a file in its folder.
+pub fn show_saved(file: &SavedFile) -> Result<(), String> {
+    show_in_folder(existing(file)?).map_err(|error| error.to_string())
 }
 
 /// Name of an installed monospace font.
@@ -231,8 +237,8 @@ pub fn save_file(file: Arc<File>, deliver: impl FnOnce(Saved) + Send + 'static) 
     in_thread(move || {
         deliver(match FileDialog::new().set_file_name(&file.name).save_file() {
             None => Saved::Cancelled,
-            Some(path) => match std::fs::write(path, file.content.bytes()) {
-                Ok(()) => Saved::Done,
+            Some(path) => match std::fs::write(&path, file.content.bytes()) {
+                Ok(()) => Saved::Done(SavedFile { name: picked(path.clone()).name, path: Some(path), uri: None }),
                 Err(error) => Saved::Failed(error.to_string()),
             },
         });

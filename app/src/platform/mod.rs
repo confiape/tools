@@ -2,10 +2,12 @@
 //!
 //! Both sides offer: `start`, `config_file`, `mono_font`, `pick`,
 //! `save_file`, `open_url`, `play`, `stop_sound`, `cache_folder`,
-//! `save_download`, `set_downloading`, `open_file`, `worker`, `HAS_FOLDERS`,
-//! `TOUCH` and `MAX_COPY`. Android has others for the files of other applications.
+//! `save_download`, `set_downloading`, `open_saved`, `show_saved`, `worker`,
+//! `HAS_FOLDERS`, `TOUCH` and `MAX_COPY`. Android has others for the files of other applications.
 
 use std::sync::atomic::AtomicBool;
+
+use tools_core::env::SavedFile;
 
 /// The last sound could not be played.
 pub static SILENT: AtomicBool = AtomicBool::new(false);
@@ -24,10 +26,10 @@ pub use desktop::*;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Saved {
     /// Written where the user chose.
-    Done,
+    Done(SavedFile),
     /// Written to the Downloads folder without asking.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
-    InDownloads,
+    InDownloads(SavedFile),
     Cancelled,
     Failed(String),
 }

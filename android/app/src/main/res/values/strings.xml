@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Tools Slint</string>
     <string name="downloads_channel">Descargas</string>
+    <string name="finished_channel">Descargas y envíos terminados</string>
     <string name="downloading_video">Descargando video</string>
     <string name="transferring">Enviar entre dispositivos</string>
 </resources>

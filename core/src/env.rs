@@ -5,12 +5,31 @@ use std::path::{Path, PathBuf};
 
 use crate::media::{ErrorCode, MediaError};
 
-/// A finished download.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A file that a tool saved for the user, or a folder with several.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SavedFile {
     pub name: String,
-    /// Where it is, when it can be opened from the application.
+    /// Where it is, in computers.
     pub path: Option<PathBuf>,
+    /// Its address in the library of Android.
+    pub uri: Option<String>,
+}
+
+impl SavedFile {
+    /// Whether it can be opened from the application.
+    pub fn is_reachable(&self) -> bool {
+        self.path.is_some() || self.uri.is_some()
+    }
+
+    pub fn is_folder(&self) -> bool {
+        self.path.as_ref().is_some_and(|path| path.is_dir())
+    }
+}
+
+impl From<Published> for SavedFile {
+    fn from(file: Published) -> Self {
+        Self { name: file.name, path: None, uri: Some(file.uri) }
+    }
 }
 
 /// File in the Downloads of the system.
@@ -72,10 +91,24 @@ pub trait Env: Send + Sync {
     fn dns_servers(&self) -> Vec<IpAddr> {
         Vec::new()
     }
-    /// Opens a file with its usual program, or shows it in its folder.
-    fn open_file(&self, _file: &Path, _folder: bool) -> std::io::Result<()> {
-        Err(std::io::ErrorKind::Unsupported.into())
+    /// Opens a file with its usual program. Not for programs: see `files::names::is_program`.
+    fn open_saved(&self, _file: &SavedFile) -> Result<(), String> {
+        Err("este sistema no lo permite".into())
     }
+    /// Shows a file in its folder.
+    fn show_saved(&self, _file: &SavedFile) -> Result<(), String> {
+        Err("este sistema no lo permite".into())
+    }
+    /// Whether [`Env::share_saved`] works, as in phones.
+    fn can_share(&self) -> bool {
+        false
+    }
+    /// Offers the files to other applications.
+    fn share_saved(&self, _files: &[SavedFile]) -> Result<(), String> {
+        Err("este sistema no lo permite".into())
+    }
+    /// A download or a transfer has ended, and the user can be in another application.
+    fn finished(&self, _title: &str, _files: &[SavedFile]) {}
 
     /// This program again, to work apart from the window. Without it, the work
     /// is done in this process, which is only for tests.

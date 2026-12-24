@@ -119,7 +119,7 @@ fn changed_item(shown: &ui::ItemData, old: &Item, new: &Item, editing: &HashSet<
     let mut data = plain_data(new, editing);
     data.rows = update_list(&shown.rows, &old.rows, &new.rows, row_data, |shown, old, new| {
         let cells = update_list(&shown.cells, &old.cells, &new.cells, cell_data, |_, _, new| cell_data(new));
-        ui::RowData { cells, tone: tone(new.tone) }
+        ui::RowData { cells, ..row_frame(new) }
     });
     data.diff = update_list(&shown.diff, &old.diff, &new.diff, diff_data, |_, _, new| diff_data(new));
     data.blocks = update_list(&shown.blocks, &old.blocks, &new.blocks, block_data, |_, _, new| block_data(new));
@@ -278,7 +278,12 @@ fn cell_data(cell: &Cell) -> ui::CellData {
 }
 
 fn row_data(row: &Row) -> ui::RowData {
-    ui::RowData { cells: list(&row.cells, cell_data), tone: tone(row.tone) }
+    ui::RowData { cells: list(&row.cells, cell_data), ..row_frame(row) }
+}
+
+/// All but its cells.
+fn row_frame(row: &Row) -> ui::RowData {
+    ui::RowData { tone: tone(row.tone), action: (&row.action).into(), label: (&row.label).into(), ..Default::default() }
 }
 
 /// Stands for an argument in the Markdown of Slint.

@@ -129,7 +129,9 @@ try:
     android.wait_text("Guardado en Descargas")
     received = android.shell("sha256sum /sdcard/Download/prueba-*")
     assert all(hashlib.file_digest(open(path, "rb"), "sha256").hexdigest() in received for path in files), received
-    print("ok: files to Android")
+    android.shell("input swipe 500 1500 500 700 300")
+    android.wait(lambda: android.find("Abrir prueba-b.txt") and android.find("Compartir todos"), 10)
+    print("ok: files to Android, which can be opened there")
 
     linux.click("Recibir", "radio button")
     time.sleep(0.4)

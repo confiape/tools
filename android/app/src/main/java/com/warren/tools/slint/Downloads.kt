@@ -23,13 +23,10 @@ object Downloads {
   val isSupported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
   /**
-   * Returns the final name, which changes if it was taken. The file becomes
+   * Adds a file, in a folder such as "a/b", which is created, or in Downloads itself with "".
+   * Returns its address and its final name, which changes if it was taken. The file becomes
    * visible only once complete, and is deleted on failure.
    */
-  @TargetApi(Build.VERSION_CODES.Q)
-  fun add(resolver: ContentResolver, name: String, write: (OutputStream) -> Unit): String = insert(resolver, name, "", write).second
-
-  /** Same, in a folder such as "a/b", which is created. Also returns the address. */
   @TargetApi(Build.VERSION_CODES.Q)
   fun insert(resolver: ContentResolver, name: String, folder: String, write: (OutputStream) -> Unit): Pair<Uri, String> {
     // No media type: Android takes it from the name. One that does not match the

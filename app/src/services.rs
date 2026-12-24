@@ -86,8 +86,27 @@ impl Env for Services {
         platform::dns_servers()
     }
 
-    fn open_file(&self, file: &Path, folder: bool) -> std::io::Result<()> {
-        platform::open_file(file, folder)
+    fn open_saved(&self, file: &SavedFile) -> Result<(), String> {
+        platform::open_saved(file)
+    }
+
+    fn show_saved(&self, file: &SavedFile) -> Result<(), String> {
+        platform::show_saved(file)
+    }
+
+    #[cfg(target_os = "android")]
+    fn can_share(&self) -> bool {
+        true
+    }
+
+    #[cfg(target_os = "android")]
+    fn share_saved(&self, files: &[SavedFile]) -> Result<(), String> {
+        platform::share_saved(files)
+    }
+
+    #[cfg(target_os = "android")]
+    fn finished(&self, title: &str, files: &[SavedFile]) {
+        platform::finished(title, files);
     }
 
     #[cfg(not(target_os = "android"))]

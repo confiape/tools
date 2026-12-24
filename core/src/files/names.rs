@@ -17,6 +17,21 @@ pub fn extension(name: &str) -> String {
     split(name).1.to_lowercase()
 }
 
+/// What a system could run instead of showing: programs, scripts, and files that start them.
+const PROGRAMS: &[&str] = &[
+    "action", "apk", "apkm", "apks", "app", "appimage", "appinstaller", "application", "appref-ms", "appx", "appxbundle", "bash", "bat", "bin", "chm", "cmd", "com", "command", "cpl", "csh", "deb", "desktop", "diagcab", "dll",
+    "exe", "fish", "flatpakref", "gadget", "hlp", "hta", "inf", "ins", "iqy", "isp", "jar", "jnlp", "js", "jse", "ksh", "library-ms", "lnk", "msc", "msh", "msh1", "msh2", "msi", "msix", "msixbundle", "msp", "mst", "ocx", "out",
+    "pif", "pl", "ps1", "ps1xml", "ps2", "psc1", "psc2", "psd1", "psm1", "py", "pyc", "pyw", "pyz", "rb", "reg", "rgs", "rpm", "run", "scf", "scr", "sct", "search-ms", "settingcontent-ms", "sh", "shb", "shs", "slk", "snap",
+    "sys", "theme", "themepack", "url", "vb", "vbe", "vbs", "vbscript", "webloc", "website", "workflow", "ws", "wsc", "wsf", "wsh", "xapk", "xbap", "xpi", "zsh",
+];
+
+/// Whether opening this file could run it, going by its name. The user has to do that alone.
+pub fn is_program(name: &str) -> bool {
+    // Windows does not see the points and spaces of the end.
+    let name = name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    name.rsplit_once('.').is_some_and(|(_, extension)| PROGRAMS.binary_search(&extension.trim().to_lowercase().as_str()).is_ok())
+}
+
 /// Device names that Windows reserves, with or without an extension.
 pub fn is_reserved(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or(name).trim_end().to_uppercase();
@@ -144,6 +159,17 @@ mod tests {
             assert_eq!(received(name), safe, "{name:?}");
         }
         assert!(received(&"ñ".repeat(9000)).len() <= MAX_BYTES + 1);
+    }
+
+    #[test]
+    fn tells_the_programs() {
+        assert!(PROGRAMS.is_sorted());
+        for name in ["a.exe", "Factura.pdf.EXE", "x.MSI", "a.bat", "a.cmd", "a.ps1", "a.lnk", "a.desktop", "a.sh", "a.AppImage", "a.apk", "a.exe. ", "a.jar", ".exe", "a.scr", "a.vbs", "a.url", "a. exe"] {
+            assert!(is_program(name), "{name}");
+        }
+        for name in ["a.pdf", "a.exe.pdf", "exe", "a.mp4", "a.txt", "foto.jpg", "a.zip", "sh", "", ".", "a.html", "a.json", "a.shx"] {
+            assert!(!is_program(name), "{name}");
+        }
     }
 
     #[test]

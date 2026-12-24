@@ -26,6 +26,9 @@ export struct CellData {
 export struct RowData {
     cells: [CellData],
     tone: Tone,
+    /// Id that pressing the row reports, or "".
+    action: string,
+    label: string,
 }
 
 export enum LineKind { same, added, removed, hidden }

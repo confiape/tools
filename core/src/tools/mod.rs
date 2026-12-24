@@ -38,6 +38,7 @@ pub mod pdf_files;
 pub mod ping;
 pub mod port_check;
 pub mod rename_files;
+pub mod saved;
 pub mod send_files;
 pub mod slug;
 pub mod sql_format;

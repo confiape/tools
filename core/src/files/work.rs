@@ -71,7 +71,23 @@ pub struct Outcome {
     pub items: Vec<Result<Found, String>>,
     /// The new file, or the folder that has them.
     pub saved: Option<SavedFile>,
+    /// Each new file, up to [`MAX_FILES`].
+    pub files: Vec<SavedFile>,
 }
+
+impl Outcome {
+    /// What the buttons work with: the only file or the new folder, or where a folder
+    /// cannot be opened, all its files.
+    pub fn reachable(&self) -> &[SavedFile] {
+        match &self.saved {
+            Some(saved) if saved.is_reachable() => std::slice::from_ref(saved),
+            _ => &self.files,
+        }
+    }
+}
+
+/// Enough to choose from in a list.
+pub const MAX_FILES: usize = 500;
 
 #[derive(Debug, Clone)]
 pub enum State {
@@ -202,11 +218,11 @@ fn execute(env: &dyn Env, shared: &Shared, task: &Task, sources: &[Source], targ
     }
     // Half of a result is worse than none.
     let is_complete = task.is_for_each() || items.iter().all(Result::is_ok);
-    let saved = match (&folder, target) {
-        (Some(folder), Some(target)) if is_complete => publish(env, shared, folder.path(), target)?,
-        _ => None,
+    let (saved, files) = match (&folder, target) {
+        (Some(folder), Some(target)) if is_complete => publish(env, shared, folder.path(), target)?.unzip(),
+        _ => (None, None),
     };
-    Ok(Outcome { items, saved })
+    Ok(Outcome { items, saved, files: files.unwrap_or_default() })
 }
 
 /// Files that must stay open, and copies that must not be deleted, during the task.
@@ -480,8 +496,11 @@ fn share_files(command: &mut Command, inputs: &[Input]) {
     unsafe { command.pre_exec(share) };
 }
 
+/// What was saved, and each of its files.
+type Saved = (SavedFile, Vec<SavedFile>);
+
 /// Gives the results their final name in one step, so they are complete or not there.
-fn publish(env: &dyn Env, shared: &Shared, folder: &Path, target: &Target) -> Result<Option<SavedFile>, String> {
+fn publish(env: &dyn Env, shared: &Shared, folder: &Path, target: &Target) -> Result<Option<Saved>, String> {
     let entries = entries(folder);
     let (from, name) = match entries.as_slice() {
         [] => return Ok(None),
@@ -493,7 +512,17 @@ fn publish(env: &dyn Env, shared: &Shared, folder: &Path, target: &Target) -> Re
     };
     let path = disk::place(&from, parent, &name).map_err(|error| super::unwritable(&error).message)?;
     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    Ok(Some(SavedFile { name, path: Some(path) }))
+    let saved = SavedFile { name, path: Some(path.clone()), uri: None };
+    if !path.is_dir() {
+        return Ok(Some((saved.clone(), vec![saved])));
+    }
+    let mut files = Vec::new();
+    // They are already saved, so not being able to list them is no failure.
+    let _ = walk(&path, "", &mut files);
+    files.sort_by(|a, b| names::natural_order(&a.0.to_string_lossy(), &b.0.to_string_lossy()));
+    files.truncate(MAX_FILES);
+    let file = |(path, _): (PathBuf, String)| SavedFile { name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(), path: Some(path), uri: None };
+    Ok(Some((saved, files.into_iter().map(file).collect())))
 }
 
 /// Files of a folder and of the ones inside, with their folder from the first one.
@@ -510,7 +539,7 @@ fn walk(folder: &Path, inside: &str, files: &mut Vec<(PathBuf, String)>) -> std:
 }
 
 /// The system copies each file to its library. If one fails, the others go too.
-fn publish_in_downloads(env: &dyn Env, shared: &Shared, from: &Path, name: &str) -> Result<SavedFile, String> {
+fn publish_in_downloads(env: &dyn Env, shared: &Shared, from: &Path, name: &str) -> Result<Saved, String> {
     let mut files = Vec::new();
     let mut name = name.to_owned();
     if from.is_dir() {
@@ -535,10 +564,10 @@ fn publish_in_downloads(env: &dyn Env, shared: &Shared, from: &Path, name: &str)
         // Frees the space of the copy as soon as possible.
         let _ = std::fs::remove_file(file);
     }
-    if !from.is_dir() {
-        name = published.swap_remove(0).name;
-    }
-    Ok(SavedFile { name, path: None })
+    let mut files: Vec<SavedFile> = published.into_iter().map(SavedFile::from).collect();
+    files.truncate(MAX_FILES);
+    let saved = if from.is_dir() { SavedFile { name, ..SavedFile::default() } } else { files[0].clone() };
+    Ok((saved, files))
 }
 
 #[cfg(test)]
@@ -643,7 +672,8 @@ pub mod tests {
         let task = Task::Archive(super::super::archive::Task::Create { format: super::super::archive::Format::Zip, name: "p.zip".into() });
         let own = Source { name: "nombre.txt".into(), size: None, place: Origin::Uri("uno".into()) };
         let outcome = wait(Work::start(&env, task, vec![own], Some(Target { folder: None, name: "x".into(), always_folder: false }))).unwrap();
-        assert_eq!(outcome.saved, Some(SavedFile { name: "p.zip".into(), path: None }));
+        let saved = outcome.saved.unwrap();
+        assert_eq!((saved.name.as_str(), saved.uri.is_some(), saved.path), ("p.zip", true, None));
         assert_eq!(list(&scratch.0), ["Download/", "Download/p.zip", "cache/", "cache/files/", "uno"]);
 
         // Several files go to a folder, or none if one fails.
@@ -655,6 +685,7 @@ pub mod tests {
             let target = Target { folder: None, name: "todo".into(), always_folder: true };
             let result = wait(Work::start(&env, Task::Archive(super::super::archive::Task::Extract(None)), vec![source(&made)], Some(target)));
             assert_eq!(result.is_ok(), left > 0, "{result:?}");
+            assert_eq!(result.map_or(0, |outcome| outcome.files.iter().filter(|file| file.uri.is_some()).count()), left);
             assert_eq!(std::fs::read_dir(scratch.0.join("Download/todo")).unwrap().count(), left);
             let _ = std::fs::remove_dir_all(scratch.0.join("Download/todo"));
         }

@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::env::SavedFile;
 use crate::error::Error;
 use crate::files::work::{Origin, Outcome, Source, State, Target, Work};
 use crate::files::{Found, Made, Task};
+use crate::tools::saved::{Opener, openable};
 use crate::tools::video_download::format_size;
-use crate::ui::{Cell, Event, Row, Tone, Ui};
+use crate::ui::{Cell, Row, Tone, Ui};
 
 /// Rows of a list on the screen. The rest is only counted.
 pub const MAX_ROWS: usize = 200;
@@ -217,7 +217,7 @@ pub struct Output {
     work: Option<Work>,
     names: Vec<String>,
     result: Option<Result<Outcome, String>>,
-    open_error: Option<String>,
+    opener: Opener,
 }
 
 impl Output {
@@ -234,17 +234,12 @@ impl Output {
         if let Some(PickedPath(folder)) = ui.picked("target").and_then(PickedPath::first) {
             self.folder = Some(folder);
         }
-        let shows_folder = ui.clicked("open-folder");
-        if shows_folder || ui.clicked("open") {
-            let path = self.saved().and_then(|saved| saved.path.clone());
-            self.open_error = path.and_then(|path| ui.env.open_file(&path, shows_folder).err()).map(|error| error.to_string());
-        } else if !matches!(ui.event_of(""), Some(Event::Tick)) {
-            self.open_error = None;
-        }
-    }
-
-    fn saved(&self) -> Option<&SavedFile> {
-        self.result.as_ref()?.as_ref().ok()?.saved.as_ref()
+        let outcome = self.result.as_ref().and_then(|result| result.as_ref().ok());
+        self.opener.update(
+            ui,
+            |at| outcome.and_then(|outcome| at.map_or(outcome.saved.as_ref(), |at| outcome.files.get(at))).cloned(),
+            || outcome.map(|outcome| outcome.reachable().to_vec()).unwrap_or_default(),
+        );
     }
 
     pub fn is_busy(&self) -> bool {
@@ -326,29 +321,23 @@ impl Output {
             let made = outcome.items.iter().filter_map(|item| if let Ok(Found::Made(made)) = item { Some(made) } else { None });
             let made: Made = made.fold(Made::default(), |sum, made| Made { count: sum.count + made.count, before: sum.before + made.before, after: sum.after + made.after, notes: made.notes.clone(), ..sum });
             let what = if made.count > 1 { format!(" ({})", count(made.count, "archivo", "archivos")) } else { String::new() };
-            let place = if saved.path.is_some() { "Guardado" } else { "Guardado en Descargas" };
+            let place = if ui.env.has_folders() { "Guardado" } else { "Guardado en Descargas" };
             ui.success(&format!("{place}: {}{what}, {}", saved.name, size(made.after)));
-            if saved.path.is_some() {
-                let is_folder = saved.path.as_ref().is_some_and(|path| path.is_dir());
-                ui.flow(|ui| {
-                    ui.button("open", if is_folder { "Abrir la carpeta nueva" } else { "Abrir archivo" }, if is_folder { "folder" } else { "file" });
-                    ui.button("open-folder", if is_folder { "Mostrar dónde está" } else { "Abrir carpeta" }, "folder");
-                });
-            }
+            self.opener.show_actions(ui, outcome.reachable(), "");
             if is_single && !made.notes.is_empty() {
                 ui.note(&made.notes.join("\n"));
             }
         }
         if !is_single {
-            self.show_items(ui, &outcome.items);
-        }
-        if let Some(error) = &self.open_error {
-            ui.error(&Error::new(format!("No se pudo abrir: {error}")), "");
+            self.show_items(ui, outcome);
+        } else if outcome.files.len() > 1 {
+            self.opener.show_files(ui, &outcome.files);
         }
     }
 
     /// Size before and after of each file, or its error.
-    fn show_items(&self, ui: &mut Ui, items: &[Result<Found, String>]) {
+    fn show_items(&self, ui: &mut Ui, outcome: &Outcome) {
+        let items = &outcome.items;
         let failed = items.iter().filter(|item| item.is_err()).count();
         if failed > 0 {
             ui.error(&Error::new(format!("{} sin procesar. El motivo está en la lista.", count(failed, "archivo", "archivos"))), "");
@@ -357,14 +346,20 @@ impl Output {
         order.sort_by_key(|&at| items[at].is_ok());
         let rows = order.into_iter().take(MAX_ROWS).map(|at| {
             let name = self.names.get(at).map_or("", String::as_str);
-            Row::from(match &items[at] {
+            let made = |name: &str| outcome.files.iter().position(|file| file.name == name);
+            let row = Row::from(match &items[at] {
                 Ok(Found::Made(made)) => vec![Cell::new(name).note(made.notes.join(" · ")), Cell::new(format!("{} → {}", size(made.before), size(made.after))).note(saving(made.before, made.after))],
                 Ok(_) => vec![Cell::new(name), Cell::default()],
                 Err(error) => vec![Cell::new(name).note(error.clone()).tone(Tone::Danger), Cell::default()],
-            })
+            });
+            match &items[at] {
+                // By the name of the new one, which is unique in its folder.
+                Ok(Found::Made(new)) if new.count == 1 => made(&new.name).map_or(row.clone(), |at| openable(row, &outcome.files[at], at)),
+                _ => row,
+            }
         });
         let rows = rows.collect();
-        ui.table("results", &["Archivo", "Tamaño"], &[1.6, 1.0], rows);
+        ui.table("results", &["Archivo (púlsalo para abrir el nuevo)", "Tamaño"], &[1.6, 1.0], rows);
     }
 }
 
@@ -385,7 +380,7 @@ impl PickedPath {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::ui::{Driver, Picked, PickedSource};
+    use crate::ui::{Driver, Event, Picked, PickedSource};
 
     pub fn pick(paths: &[&std::path::Path]) -> Event {
         Event::Files(paths.iter().map(|path| Picked { name: path.file_name().unwrap().to_string_lossy().into(), mime: String::new(), source: PickedSource::Path(path.to_path_buf()) }).collect())

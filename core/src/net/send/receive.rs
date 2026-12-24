@@ -64,6 +64,10 @@ pub fn start(env: &Arc<dyn Env>, options: Options) -> Task<State> {
     let env = env.clone();
     Task::start("receive", State::default(), move |handle| {
         let result = run(&*env, &options, handle);
+        let files = handle.update(|state| state.files.clone());
+        if result.is_ok() && !files.is_empty() {
+            env.finished("Archivos recibidos", &files);
+        }
         handle.update(|state| state.phase = result.map_or_else(Phase::Failed, |()| Phase::Done));
     })
 }

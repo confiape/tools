@@ -8,7 +8,7 @@ use std::time::Duration;
 use i_slint_core::platform::Clipboard;
 use i_slint_core::window::WindowInner;
 use slint::{ComponentHandle, Global, ModelRc, SharedString, Timer, TimerMode, VecModel};
-use tools_core::env::Env;
+use tools_core::env::{Env, SavedFile};
 use tools_core::registry::{CATEGORIES, TOOLS, Tool, find};
 use tools_core::ui::{Event, Pick, Picked, View};
 
@@ -548,12 +548,12 @@ impl App {
 
     fn save(&mut self, id: &str) {
         let Some(file) = self.screen.view.find(id).and_then(|item| item.file.clone()) else { return };
-        let key = format!("save:{id}");
+        let (key, id, generation) = (format!("save:{id}"), id.to_owned(), self.generation);
         platform::save_file(file, move |saved| {
             let _ = slint::invoke_from_event_loop(move || {
                 with(|app| match saved {
-                    Saved::Done => app.report(&key, Ok("Guardado")),
-                    Saved::InDownloads => app.report(&key, Ok("Guardado en Descargas")),
+                    Saved::Done(file) => app.saved(&key, "Guardado", &id, generation, file),
+                    Saved::InDownloads(file) => app.saved(&key, "Guardado en Descargas", &id, generation, file),
                     Saved::Cancelled => {}
                     Saved::Failed(error) => {
                         eprintln!("tools-slint: {error}");
@@ -562,6 +562,14 @@ impl App {
                 });
             });
         });
+    }
+
+    /// The tool, if it is still there, offers to open the file.
+    fn saved(&mut self, key: &str, message: &str, id: &str, generation: u32, file: SavedFile) {
+        self.report(key, Ok(message));
+        if generation == self.generation {
+            self.send(id, Event::Saved(file));
+        }
     }
 
     fn pick(&mut self, id: &str) {

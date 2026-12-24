@@ -45,6 +45,8 @@ class MainActivity : NativeActivity() {
 
   @Volatile private var isLocalNetworkDenied = false
 
+  private var isInFront = false
+
   /** Rust has drawn something. */
   private var isReady = false
 
@@ -182,8 +184,7 @@ class MainActivity : NativeActivity() {
   /** Copies a file to a folder of Downloads. Returns its address and its final name, in two lines. */
   fun publish(path: String, name: String, folder: String): String {
     if (!Downloads.isSupported) throw IOException("Android 10 or later is required")
-    val (uri, final) = Downloads.insert(contentResolver, name, folder) { output -> File(path).inputStream().use { it.copyTo(output, 256 * 1024) } }
-    return "$uri\n$final"
+    return lines(Downloads.insert(contentResolver, name, folder) { output -> File(path).inputStream().use { it.copyTo(output, 256 * 1024) } })
   }
 
   fun unpublish(uri: String) {
@@ -195,7 +196,7 @@ class MainActivity : NativeActivity() {
   /** Answers with [fileSaved]. */
   fun saveFile(name: String, bytes: ByteArray) {
     if (Downloads.isSupported) {
-      thread { save { Downloads.add(contentResolver, name) { it.write(bytes) } } }
+      thread { save { lines(Downloads.insert(contentResolver, name, "") { it.write(bytes) }) } }
     } else runOnUiThread {
       toSave = bytes
       val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_TITLE, name)
@@ -205,16 +206,46 @@ class MainActivity : NativeActivity() {
 
   fun savesToDownloads(): Boolean = Downloads.isSupported
 
-  /** Copies a file of any size. Returns its final name, or throws. */
-  fun copyToDownloads(path: String, name: String): String {
-    if (!Downloads.isSupported) throw IOException("Android 10 or later is required")
-    return Downloads.add(contentResolver, name) { output -> File(path).inputStream().use { it.copyTo(output, 256 * 1024) } }
+  /** What Rust expects of a saved file: its address and its name. */
+  private fun lines(file: Pair<Uri, String>) = "${file.first}\n${file.second}"
+
+  /** Why it could not, or null. The same for the next two. */
+  fun openSaved(uri: String): String? = Opener.open(this, Uri.parse(uri))
+
+  fun shareSaved(uris: Array<String>): String? = Opener.share(this, uris.map(Uri::parse))
+
+  fun showDownloads(): String? = Opener.showDownloads(this)
+
+  /** Something ended. The one who is looking at the app already sees it. */
+  fun finished(title: String, text: String, uri: String?) = runOnUiThread { if (!isInFront) Opener.notify(this, title, text, uri) }
+
+  override fun onResume() {
+    super.onResume()
+    isInFront = true
   }
 
-  fun setDownloading(active: Boolean) = runOnUiThread { DownloadService.setRunning(this, DownloadService.DOWNLOAD, active) }
+  override fun onPause() {
+    isInFront = false
+    super.onPause()
+  }
+
+  /** Once, the first time that something can end while the user is in another app. */
+  private fun askToNotify() {
+    if (Opener.canNotify(this) || !isInFront) return
+    val known = getPreferences(MODE_PRIVATE)
+    if (known.getBoolean(ASKED, false)) return
+    known.edit().putBoolean(ASKED, true).apply()
+    requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), NOTIFY_REQUEST)
+  }
+
+  fun setDownloading(active: Boolean) = runOnUiThread {
+    if (active) askToNotify()
+    DownloadService.setRunning(this, DownloadService.DOWNLOAD, active)
+  }
 
   /** With the screen off, the processor would sleep in the middle of a file. */
   fun setTransferring(active: Boolean) = runOnUiThread {
+    if (active) askToNotify()
     DownloadService.setRunning(this, DownloadService.TRANSFER, active)
     if (active) {
       if (awake == null) awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tools:transfer")
@@ -321,7 +352,7 @@ class MainActivity : NativeActivity() {
       request == SAVE && uri != null && bytes != null -> thread {
         save {
           (contentResolver.openOutputStream(uri) ?: throw IOException("No output stream")).use { it.write(bytes) }
-          Downloads.nameOf(contentResolver, uri) ?: ""
+          lines(uri to (Downloads.nameOf(contentResolver, uri) ?: "archivo"))
         }
       }
     }
@@ -387,14 +418,16 @@ class MainActivity : NativeActivity() {
   /** A text, or files, or neither and maybe the reason. */
   private external fun shared(text: String?, uris: Array<String>, names: Array<String>, types: Array<String>, sizes: LongArray, problem: String?)
 
-  /** Name of the saved file, or what failed, or neither if the user cancelled. */
-  private external fun fileSaved(name: String?, error: String?)
+  /** Address and name of the saved file, in two lines, or what failed, or neither if the user cancelled. */
+  private external fun fileSaved(file: String?, error: String?)
 
   companion object {
     private const val PICK = 1
     private const val SAVE = 2
     private const val PICK_SEVERAL = 3
     private const val LOCAL_NETWORK_REQUEST = 4
+    private const val NOTIFY_REQUEST = 5
+    private const val ASKED = "asked to notify"
     private const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
     /** In case something never releases it. */
     private const val MAX_AWAKE = 30 * 60 * 1000L

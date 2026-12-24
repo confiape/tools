@@ -10,7 +10,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::Error;
-use crate::env::Env;
+use crate::env::{Env, SavedFile};
+use crate::tools::saved::Opener;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Kind {
@@ -132,11 +133,15 @@ pub struct Row {
     pub cells: Vec<Cell>,
     /// Background of the whole row.
     pub tone: Tone,
+    /// Id that pressing the row reports, or "".
+    pub action: String,
+    /// What pressing it does.
+    pub label: String,
 }
 
 impl From<Vec<Cell>> for Row {
     fn from(cells: Vec<Cell>) -> Self {
-        Self { cells, tone: Tone::Normal }
+        Self { cells, ..Self::default() }
     }
 }
 
@@ -414,6 +419,8 @@ pub enum Event {
     Cell(usize, usize, String),
     /// Enter pressed in a cell: row and column.
     Enter(usize, usize),
+    /// The file of the save button of this item was saved.
+    Saved(SavedFile),
     /// Time to refresh, or the tool was just opened.
     Tick,
 }
@@ -433,21 +440,55 @@ pub struct Ui {
     view: View,
     /// The items being added share a section.
     grouped: bool,
+    /// What the last save button left, with the id of its item.
+    saved: Option<(String, SavedFile, Opener)>,
 }
+
+/// Before the ids of the buttons for the file of a save button.
+const SAVED: &str = "saved/";
 
 /// What [`Ui::attempt`] gives to the rest of the tool.
 pub type Attempt<T> = std::result::Result<T, Error>;
 
 impl Ui {
     pub fn new(env: Arc<dyn Env>) -> Self {
-        Self { env, values: HashMap::new(), state: None, event: None, view: View::default(), grouped: false }
+        Self { env, values: HashMap::new(), state: None, event: None, view: View::default(), grouped: false, saved: None }
     }
 
     /// Runs the tool after an event and returns its new screen.
     pub fn run(&mut self, show: fn(&mut Ui), id: &str, event: Event) -> View {
         self.apply(id, &event);
-        self.event = Some((id.to_owned(), event));
-        self.show(show)
+        // The tools know nothing of the save buttons: for them, nothing happens.
+        let is_own = match &event {
+            Event::Saved(file) => {
+                self.saved = Some((id.to_owned(), file.clone(), Opener::default()));
+                true
+            }
+            Event::Click if id.starts_with(SAVED) => {
+                self.event = Some((id[SAVED.len()..].to_owned(), Event::Click));
+                if let Some((id, file, mut opener)) = self.saved.take() {
+                    opener.update_with(self, std::slice::from_ref(&file));
+                    self.saved = Some((id, file, opener));
+                }
+                true
+            }
+            Event::Tick => false,
+            // The result is going to be another one.
+            _ => {
+                self.saved = None;
+                false
+            }
+        };
+        self.event = Some(if is_own { (String::new(), Event::Tick) } else { (id.to_owned(), event) });
+        let mut view = self.show(show);
+        if let Some((id, file, opener)) = &self.saved
+            && let Some(at) = view.sections.iter().position(|section| section.items.iter().any(|item| item.id == *id && item.file.is_some()))
+        {
+            let mut own = Self::new(self.env.clone());
+            opener.show_actions(&mut own, std::slice::from_ref(file), SAVED);
+            view.sections.splice(at + 1..at + 1, own.view.sections);
+        }
+        view
     }
 
     /// Updates a control without computing the results.
@@ -844,7 +885,11 @@ pub struct Driver {
 #[cfg(test)]
 impl Driver {
     pub fn new(show: fn(&mut Ui)) -> Self {
-        let mut ui = Ui::new(Arc::new(crate::env::NoEnv));
+        Self::with(Arc::new(crate::env::NoEnv), show)
+    }
+
+    pub fn with(env: Arc<dyn Env>, show: fn(&mut Ui)) -> Self {
+        let mut ui = Ui::new(env);
         let view = ui.run(show, "", Event::Tick);
         Self { ui, show, view }
     }

@@ -3,6 +3,8 @@
 use std::time::Duration;
 
 use super::video_download::{ProgressView, format_duration};
+use super::saved::openable;
+use crate::env::SavedFile;
 use crate::error::Error;
 use crate::media::{Entry, ErrorCode, Job, MediaError};
 use crate::ui::{Cell, Row, Tone, Ui};
@@ -16,7 +18,7 @@ const MAX_FAILURES: usize = 3;
 enum State {
     Pending,
     Now,
-    Saved,
+    Saved(SavedFile),
     Failed(MediaError),
 }
 
@@ -56,7 +58,7 @@ impl List {
     }
 
     fn is_pending(item: &Item) -> bool {
-        item.is_chosen && item.state != State::Saved
+        item.is_chosen && !matches!(item.state, State::Saved(_))
     }
 
     /// How many a download would take.
@@ -131,18 +133,28 @@ impl List {
             title = match &item.state {
                 State::Pending => title,
                 State::Now => title.note("Descargando").tone(Tone::Accent),
-                State::Saved => title.note("Descargado").tone(Tone::Muted),
+                State::Saved(_) => title.note("Descargado, púlsalo para abrirlo").tone(Tone::Muted),
                 State::Failed(error) => title.note(error.message).tone(Tone::Danger),
             };
             let check = if is_busy { Cell::default() } else { Cell::check(format!("video:{at}"), item.entry.title.clone(), item.is_chosen) };
-            Row::from(vec![check, title, Cell::new(item.entry.duration.map(format_duration).unwrap_or_default()).tone(Tone::Muted)])
+            let row = Row::from(vec![check, title, Cell::new(item.entry.duration.map(format_duration).unwrap_or_default()).tone(Tone::Muted)]);
+            if let State::Saved(file) = &item.state { openable(row, file, at) } else { row }
         });
         ui.table("videos", &["", "Video", "Duración"], &[0.0, 1.0, 80.0], rows.collect());
     }
 
+    /// The file of a video, if it was downloaded.
+    pub fn file(&self, at: usize) -> Option<&SavedFile> {
+        self.items.get(at).and_then(|item| if let State::Saved(file) = &item.state { Some(file) } else { None })
+    }
+
+    pub fn files(&self) -> Vec<SavedFile> {
+        (0..self.items.len()).filter_map(|at| self.file(at)).cloned().collect()
+    }
+
     /// What the last download left.
     pub fn show_summary(&self, ui: &mut Ui) -> bool {
-        let (saved, failed) = (self.count(|item| item.state == State::Saved), self.count(|item| matches!(item.state, State::Failed(_))));
+        let (saved, failed) = (self.count(|item| matches!(item.state, State::Saved(_))), self.count(|item| matches!(item.state, State::Failed(_))));
         if let Some(reason) = self.stopped {
             ui.error(&Error::new(format!("La descarga de la lista se detuvo. {reason}")), "");
         }
@@ -165,7 +177,7 @@ pub fn folder(title: &str) -> String {
 pub type Share<'a> = dyn Fn(&mut dyn FnMut(&mut List)) + 'a;
 
 /// Downloads one after another. Those that fail are skipped.
-pub fn run(job: &Job, list: &Share, download: &dyn Fn(&str) -> Result<(), MediaError>) -> Result<(), MediaError> {
+pub fn run(job: &Job, list: &Share, download: &dyn Fn(&str) -> Result<SavedFile, MediaError>) -> Result<(), MediaError> {
     let mut failures = 0;
     loop {
         let mut next = None;
@@ -174,7 +186,7 @@ pub fn run(job: &Job, list: &Share, download: &dyn Fn(&str) -> Result<(), MediaE
         let result = download(&url);
         job.check()?;
         let stop = match &result {
-            Ok(()) => {
+            Ok(_) => {
                 failures = 0;
                 None
             }
@@ -187,7 +199,7 @@ pub fn run(job: &Job, list: &Share, download: &dyn Fn(&str) -> Result<(), MediaE
         let mut is_last = true;
         list(&mut |list| {
             list.items[at].state = match &result {
-                Ok(()) => State::Saved,
+                Ok(file) => State::Saved(file.clone()),
                 Err(error) => State::Failed(error.clone()),
             };
             list.done += 1;
@@ -221,7 +233,7 @@ mod tests {
         list.borrow_mut().start();
         let result = run(job, &|change| change(&mut list.borrow_mut()), &|url| {
             asked.borrow_mut().push(url.to_owned());
-            fail(url).map_or(Ok(()), |code| Err(MediaError::new(code)))
+            fail(url).map_or(Ok(SavedFile::default()), |code| Err(MediaError::new(code)))
         });
         list.borrow_mut().finish();
         (asked.into_inner(), result)

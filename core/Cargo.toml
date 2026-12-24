@@ -35,7 +35,6 @@ oxipng = { version = "10", default-features = false, features = ["parallel"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 regex = "1"
 regex-lite = "0.1"
-rquickjs = { version = "0.15", default-features = false }
 # Runs the networks of the text recognition.
 rten = { version = "0.28", default-features = false, features = ["onnx_format"] }
 rten-tensor = "0.28"
@@ -68,9 +67,6 @@ libc = "0.2"
 windows = { version = "0.62", features = ["Win32_Media_MediaFoundation", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemInformation", "Win32_System_Threading"] }
 
-# rquickjs has no ready-made bindings for Android, so they are generated.
+# The one that telluride-rs has. It has no ready-made bindings for Android, so they are generated.
 [target.'cfg(target_os = "android")'.dependencies]
 rquickjs = { version = "0.15", default-features = false, features = ["bindgen"] }
-
-[build-dependencies]
-flate2 = "1"

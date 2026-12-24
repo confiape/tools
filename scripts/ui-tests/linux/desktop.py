@@ -270,9 +270,9 @@ def offers():
         time.sleep(0.3)
         focus()
 
-    clipboard("SELECT * FROM t WHERE id = 1")
+    clipboard("<a><b>1</b></a>")
     refocus()
-    check("a new one, when the window has the keyboard again", soon(lambda: "Copiaste" in text() and "SQL" in text()))
+    check("a new one, when the window has the keyboard again", soon(lambda: "Copiaste" in text() and "XML" in text()))
     click("Descartar sugerencia")
     refocus()
     time.sleep(0.8)

@@ -57,7 +57,6 @@ if refused:
 
 out = ["Tools Slint usa estas bibliotecas de otras personas. Gracias a todas.", ""]
 out += [f"{name} {version}: {package['license']}" for (name, version), package in sorted(used.items())]
-out += ["", (root / "core/data/js/LICENSES.txt").read_text().strip()]
 out += ["", (root / "core/data/ocr/LICENSE.txt").read_text().strip()]
 for text, names in texts.items():
     out += ["", "=" * 80, ", ".join(names), "", text]

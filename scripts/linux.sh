@@ -41,7 +41,7 @@ Depends: libc6 (>= $glibc),$gcc libfontconfig1, libfreetype6, libxkbcommon0, lib
 Recommends: libwayland-client0, xdg-desktop-portal, xdg-utils, fonts-dejavu-core
 Suggests: gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav
 Description: Caja de herramientas para programador
- JSON, YAML, CSV, SQL, Markdown, Base64, URL, chmod, conversores, reloj
+ JSON, YAML, CSV, Markdown, Base64, URL, chmod, conversores, reloj
  mundial, PDF, archivos comprimidos e imágenes sin conexión. También descarga
  de videos, GIF y audio de un video, texto de una imagen, cliente HTTP, DNS, ping, dispositivos de la red y envío de
  archivos entre el PC y el teléfono.

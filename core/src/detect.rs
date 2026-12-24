@@ -190,10 +190,9 @@ fn by_extension(extension: &str) -> Option<Fit> {
         "xml" | "xsd" | "xsl" | "xslt" | "plist" => Fit::text("markup-format", "un XML", "source", &[]),
         "html" | "htm" => Fit::text("markup-format", "un HTML", "source", &[("language", 1)]),
         "csv" | "tsv" => Fit::text("csv-json", "una tabla CSV", "source", &[]),
-        "sql" => Fit::text("sql-format", "una consulta SQL", "source", &[]),
         "md" | "markdown" => Fit::text("markdown", "un Markdown", "source", &[]),
         "env" => Fit::text("env-convert", "un archivo .env", "source", &[("from", 0)]),
-        "txt" | "log" => Fit::text("lines", "un texto", "source", &[]),
+        "txt" | "log" | "sql" => Fit::text("lines", "un texto", "source", &[]),
         _ => return None,
     })
 }
@@ -218,7 +217,7 @@ fn guess(source: &str, is_cut: bool) -> Vec<Fit> {
         return fits;
     }
     type Step = fn(&str, bool) -> Option<Vec<Fit>>;
-    let steps: [Step; 11] = [command, json_text, markup, kubernetes, sql, toml, dotenv, markdown, yaml, table, encoded];
+    let steps: [Step; 10] = [command, json_text, markup, kubernetes, toml, dotenv, markdown, yaml, table, encoded];
     steps.iter().find_map(|step| step(source, is_cut)).unwrap_or_default()
 }
 
@@ -402,7 +401,6 @@ fn json_text(source: &str, is_cut: bool) -> Option<Vec<Fit>> {
         fits.push(Fit::text("csv-json", what, "source", &[("direction", 1)]));
     }
     fits.push(Fit::text("data-convert", what, "source", &[]));
-    fits.push(Fit::text("json-types", what, "source", &[]));
     fits.push(Fit::text("jsonpath", what, "source", &[]));
     Some(fits)
 }
@@ -436,22 +434,6 @@ fn kubernetes(source: &str, _is_cut: bool) -> Option<Vec<Fit>> {
         "ConfigMap" => vec![Fit::text("env-convert", "un ConfigMap", "source", &[("from", 3), ("to", 0)]), check],
         _ => vec![check, Fit::text("data-convert", what, "source", &[("from", 1), ("to", 0)])],
     })
-}
-
-fn sql(source: &str, _is_cut: bool) -> Option<Vec<Fit>> {
-    let body = regex!(r"^(\s*--[^\n]*\n|\s*/\*[^*]*\*/)*\s*").replace(source, "");
-    let head = js::head(&body, 4000);
-    // In a sentence, an article follows: "Select one from the menu".
-    const NEXT: &[&str] = &["as", "cross", "for", "full", "group", "having", "inner", "join", "left", "limit", "natural", "order", "right", "select", "set", "union", "values", "where"];
-    let is_prose = regex!(r"(?i)\b(from|into|table|update)\s+(a|an|the|your|this|that|these|those|my|our|any|each|every|scratch|here|there)\s+([a-z]+)")
-        .captures_iter(head)
-        .any(|found| !NEXT.contains(&found[3].to_ascii_lowercase().as_str()));
-    let is_select = regex!(r"(?is)^select\s+((distinct|all|top\s+\d+)\s+)?(\*|[\w.$\x22`\[\]]+(\s+as\s+\S+)?|[^;]*?[,(*.=][^;]*?)\s+from\s+[\w.$\x22`\[\]#@(]+\s*($|;|\)|,|\n|(as\s+)?\w+\s*($|;|,|\n)|((as\s+)?\w+\s+)?(where|join|inner|left|right|full|cross|natural|order|group|having|limit|offset|union|for|fetch|with)\b)").is_match(head);
-    let is_other = regex!(
-        r"(?is)^(insert\s+(ignore\s+)?into\s+[\w.$\x22`\[\]]+\s*(\([^)]*\)\s*)?(values|select|default)\b|update\s+[\w.$\x22`\[\]]+(\s+\w+)?\s+set\s+[\w.$\x22`\[\]]+\s*=|delete\s+from\s+[\w.$\x22`\[\]]+\s*($|;|where\b)|create\s+(or\s+replace\s+)?(temp(orary)?\s+|unique\s+|global\s+)*(table|index|view|materialized\s+view|function|trigger|procedure)\s+(if\s+not\s+exists\s+)?[\w.$\x22`\[\]]+\s*(\(|as\b|on\b|before\b|after\b)|alter\s+table\s+[\w.$\x22`\[\]]+\s+(add|drop|alter|rename|modify|change)\b|drop\s+(table|view|index)\s+(if\s+exists\s+)?[\w.$\x22`\[\]]+\s*(;|$|cascade)|with\s+(recursive\s+)?[\w\x22]+\s*(\([^)]*\)\s*)?as\s*\()"
-    )
-    .is_match(head);
-    ((is_select || is_other) && !is_prose).then(|| vec![Fit::text("sql-format", "una consulta SQL", "source", &[])])
 }
 
 /// Lines with something, without comments that start with `#`.
@@ -619,13 +601,6 @@ mod tests {
         ("nombre,edad,ciudad\nAna,30,Quito\nLuis,41,Lima\n", "csv-json"),
         ("a\tb\n1\t2\n", "csv-json"),
         ("id;nombre\n1;Ana\n2;Luis\n", "csv-json"),
-        ("SELECT * FROM users WHERE id = 1", "sql-format"),
-        ("select id, name from users", "sql-format"),
-        ("-- lista\nselect count(*) from pedidos p join lineas l on l.id = p.id;", "sql-format"),
-        ("insert into a (b) values (1)", "sql-format"),
-        ("UPDATE users SET name = 'x'", "sql-format"),
-        ("create table a (id int primary key)", "sql-format"),
-        ("with t as (select 1) select * from t", "sql-format"),
         ("curl -X POST https://example.com -d '{\"a\":1}'", "curl-code"),
         ("$ curl https://example.com", "curl-code"),
         ("docker run -d -p 80:80 nginx", "docker-compose"),
@@ -681,6 +656,14 @@ mod tests {
             "curl",
             "docker run",
             "docker is a tool",
+            "SELECT * FROM users WHERE id = 1",
+            "select id, name from users",
+            "-- lista\nselect count(*) from pedidos p join lineas l on l.id = p.id;",
+            "insert into a (b) values (1)",
+            "UPDATE users SET name = 'x'",
+            "create table a (id int primary key)",
+            "with t as (select 1) select * from t",
+            "select id,\n  name,\n  age\nfrom users\nwhere id = 1;\n",
             "[1]",
             "[]",
             "{}",

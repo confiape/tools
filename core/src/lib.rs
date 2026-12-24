@@ -14,7 +14,6 @@ pub mod json;
 pub mod media;
 pub mod net;
 pub mod registry;
-pub mod script;
 pub mod shell;
 #[cfg(not(target_os = "android"))]
 pub mod status;

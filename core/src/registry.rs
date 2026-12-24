@@ -63,14 +63,6 @@ pub const TOOLS: &[Tool] = &[
         show: tools::csv_json::show,
     },
     Tool {
-        id: "json-types",
-        name: "JSON a tipos",
-        description: "TypeScript, Rust, C#, Kotlin y Go",
-        category: "data",
-        keywords: &["quicktype", "typescript", "rust", "csharp", "c#", "kotlin", "golang", "interface", "struct", "class", "dto", "modelo", "generar tipos"],
-        show: tools::json_types::show,
-    },
-    Tool {
         id: "jsonpath",
         name: "JSONPath",
         description: "Consultar partes de un JSON",
@@ -85,14 +77,6 @@ pub const TOOLS: &[Tool] = &[
         category: "data",
         keywords: &["yaml", "yml", "validador", "lint", "linter", "sintaxis", "validate"],
         show: tools::yaml_validate::show,
-    },
-    Tool {
-        id: "sql-format",
-        name: "Formatear SQL",
-        description: "PostgreSQL, MySQL, SQL Server y más",
-        category: "data",
-        keywords: &["sql", "formatter", "postgres", "mysql", "sqlite", "oracle", "tsql", "consulta", "query", "beautify"],
-        show: tools::sql_format::show,
     },
     Tool {
         id: "markup-format",
@@ -493,7 +477,7 @@ mod tests {
             assert!(TOOLS[..i].iter().all(|other| other.id != tool.id), "{}", tool.id);
             assert!(CATEGORIES.iter().any(|category| category.id == tool.category), "{}", tool.id);
         }
-        assert_eq!(TOOLS.len(), 55);
+        assert_eq!(TOOLS.len(), 53);
     }
 
     /// An open category has to fit in the menu without scrolling.
@@ -519,7 +503,6 @@ mod tests {
             ("subnet", "cidr"),
             ("curl", "curl-code"),
             ("cronómetro", "timer"),
-            ("quicktype", "json-types"),
             ("jq", "jsonpath"),
             ("bash", "escape"),
             ("youtube", "video-download"),

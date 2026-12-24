@@ -134,13 +134,6 @@ Cuando un sitio cambia, sus videos dejan de abrirse hasta sacar una versión nue
 
 3. Revisa los clientes que bloquea `core/src/media/engine/network.rs` y compila las tres plataformas.
 
-## Bibliotecas en JavaScript
-
-Formatear SQL y JSON a tipos usan `sql-formatter` y `quicktype-core`, que no tienen equivalente en Rust.
-Van en `core/data/js/`, y se ejecutan con el mismo QuickJS que necesita el motor de video, solo mientras
-la herramienta está abierta. `node scripts/js/build.mjs` las vuelve a generar desde los `node_modules` de
-`tools-tauri`.
-
 ## Licencias
 
 Slint se usa con su [licencia gratuita](https://slint.dev/terms-and-conditions#royalty-free), que pide

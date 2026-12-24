@@ -47,8 +47,8 @@ cambia. En Android, Slint solo ofrece Skia.
   de 0,5 a 1,2 s por tecla y pasa de 200 MB. Por eso un resultado de más de 60 KB, o una entrada de más de 150 KB
   (50 KB en Android), se muestra como una lista de líneas que solo crea las visibles. Se copia y se procesa completo.
   Una entrada larga tiene un botón «Editar» para usar el campo normal de todas formas.
-- **SQL y tipos a partir de JSON** ejecutan `sql-formatter` y `quicktype-core` en QuickJS, que ya venía con el motor
-  de video. Se cargan al abrir la herramienta y se liberan al cerrarla. Todo lo demás es Rust.
+- **Sin bibliotecas de JavaScript.** «Formatear SQL» y «JSON a tipos» se quitaron el 2026-12-24, porque eran las únicas que las
+  necesitaban. QuickJS sigue: lo usa `telluride-rs` para YouTube.
 - **Soltar archivos** en la ventana funciona en Windows y en Linux con X11. La biblioteca de ventanas (winit 0.30)
   no lo ofrece en Wayland, así que ahí el texto no lo promete.
 - **Android**: `MainActivity.kt` solo tiene lo que no se puede hacer desde Rust. El servicio en primer plano existe

@@ -35,6 +35,17 @@ La bandeja es la de mentira de `fakes.py`. Con los nombres `window`, `tray`, `jo
 `media.py` prueba las herramientas de video, audio y texto de imágenes, y que al cancelar, cambiar de herramienta o cerrar a la mitad no
 quede nada. `LONG` es un video de una hora o más. Con `net` también descarga de una lista, y necesita internet.
 
+`open.py` prueba abrir lo que se guarda, con un `xdg-open` que solo apunta lo que se le pide.
+
+`mini.py` prueba la miniventana en X11, y `mini_gnome.py` en GNOME con Wayland (con `gnome.sh`): sitio, arrastrar, quedarse encima,
+copiar y escala. Necesitan el programa con `--features inspect`, porque esa ventana no tiene accesibilidad en Linux.
+`STRACE=1` comprueba además que sin la IP pública no sale nada a la red:
+
+```sh
+cargo build --release -p tools-slint --features inspect
+STRACE=1 scripts/ui-tests/linux/session.sh 1300x800 scripts/ui-tests/linux/mini.py
+```
+
 ### En un GNOME de verdad
 
 `gnome.sh` inicia GNOME con Wayland, su bandeja y sus portales dentro de una máquina virtual sin red, que solo lee los programas
@@ -61,6 +72,7 @@ adb -s emulator-5580 install -r target/android/tools-slint_*_x86_64-inspect.apk
 python3 scripts/ui-tests/android/smoke.py
 python3 scripts/ui-tests/android/share.py      # «Compartir» desde otras apps
 python3 scripts/ui-tests/android/media.py hevc.mp4 av1.mp4   # video, audio y texto de imágenes; NET=1 descarga una lista
+python3 scripts/ui-tests/android/open.py       # abrir y compartir lo guardado; NET=1 prueba la notificación de una descarga
 scripts/ui-tests/android/emulator.sh stop
 ```
 
@@ -96,6 +108,13 @@ powershell -ExecutionPolicy Bypass -File media.ps1 -Clip clip.mp4 -Image sample.
 
 Los dos primeros son `core/data/test/clip.mp4` y `core/data/ocr/sample.png`. Los demás se pueden omitir: una carpeta con videos de
 otros formatos, uno de una hora o más para cerrar a la mitad, y descargar de una lista, que deja dos MP3 en Descargas.
+
+`mini.ps1` prueba la miniventana (memoria, y procesador durante un minuto) y las filas que abren archivos. Mueve el ratón, cambia el
+portapapeles, abre una imagen en su programa y deja los ajustes como recién instalada. La imagen es `core/data/ocr/sample.png`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mini.ps1 -Image sample.png
+```
 
 `tools.json` sale de `python3 scripts/ui-tests/tools.py`. En una máquina virtual de QEMU con el agente, desde Linux:
 

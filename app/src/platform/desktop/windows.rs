@@ -1,10 +1,13 @@
 //! The desktop of Windows. A hidden window, in its own thread, has the icon of
 //! the notification area and the global shortcut, and hears other starts.
 
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::time::{Duration, Instant};
 
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, ERROR_HOTKEY_ALREADY_REGISTERED, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WPARAM};
+use windows_sys::core::BOOL;
+use windows_sys::Win32::Foundation::RECT;
+use windows_sys::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO};
 use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
 use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
 use windows_sys::Win32::System::DataExchange::{COPYDATASTRUCT, CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW};
@@ -16,7 +19,7 @@ use windows_sys::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP,
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use super::signal::{self, Shortcut, Signal};
-use super::{SHORTCUTS, wide};
+use super::{Area, SHORTCUTS, wide};
 
 /// Of the hidden window. Other programs of the session can see it, so what it
 /// hears is only a wish to show the window.
@@ -279,11 +282,13 @@ fn change_shortcut(window: HWND, choice: usize) {
 }
 
 fn show_menu(window: HWND, x: i32, y: i32) {
-    let (open, quit) = (wide("Abrir"), wide("Salir"));
+    let (open, mini, quit) = (wide("Abrir"), wide("Miniventana"), wide("Salir"));
+    let mark = if IS_MINI_ON.load(Ordering::SeqCst) { MF_CHECKED } else { MF_UNCHECKED };
     // SAFETY: the texts live until the menu closes, and it is destroyed once.
     let chosen = unsafe {
         let menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING, 1, open.as_ptr());
+        AppendMenuW(menu, MF_STRING | mark, 3, mini.as_ptr());
         AppendMenuW(menu, MF_STRING, 2, quit.as_ptr());
         SetMenuDefaultItem(menu, 1, 0);
         // Without this, the menu does not close when something else is clicked.
@@ -297,6 +302,7 @@ fn show_menu(window: HWND, x: i32, y: i32) {
     match chosen {
         1 => signal::send(Signal::Show { tool: None, token: None }),
         2 => signal::send(Signal::Quit),
+        3 => signal::send(Signal::ToggleMini),
         _ => {}
     }
 }
@@ -453,6 +459,66 @@ fn bitmap(content: &[u8]) -> Option<Vec<u8>> {
 /// Gives the keyboard to a window that is on the screen.
 pub fn activate(window: &slint::Window, _token: Option<&str>) {
     super::focus(window);
+}
+
+static IS_MINI_ON: AtomicBool = AtomicBool::new(false);
+
+/// The mark in the menu of the icon.
+pub fn mark_mini(on: bool) {
+    IS_MINI_ON.store(on, Ordering::SeqCst);
+}
+
+pub fn prepare_windows() -> Result<(), slint::PlatformError> {
+    Ok(())
+}
+
+/// Here any window can be anywhere and over the others.
+pub fn create_mini<T>(new: impl FnOnce() -> T) -> T {
+    new()
+}
+
+pub fn is_mini_free() -> bool {
+    true
+}
+
+/// A small window without a button in the taskbar.
+pub fn prepare_mini(window: &slint::Window) {
+    use slint::winit_030::WinitWindowAccessor;
+    use slint::winit_030::winit::platform::windows::WindowExtWindows;
+    window.with_winit_window(|window| {
+        window.set_skip_taskbar(true);
+        window.set_undecorated_shadow(true);
+    });
+}
+
+/// The window library already does it.
+pub fn follow_scale() {}
+
+/// The clipboard has no conditions.
+pub fn copy_from_mini(_text: &str) -> bool {
+    false
+}
+
+/// The parts of the screens without the taskbar, the main one first.
+pub fn screens() -> Vec<Area> {
+    unsafe extern "system" fn add(monitor: HMONITOR, _: HDC, _: *mut RECT, areas: LPARAM) -> BOOL {
+        // SAFETY: `areas` is the list below, which nobody else uses meanwhile, and the structure tells its size.
+        unsafe {
+            let mut info: MONITORINFO = std::mem::zeroed();
+            info.cbSize = size_of::<MONITORINFO>() as u32;
+            if GetMonitorInfoW(monitor, &mut info) != 0 {
+                let RECT { left, top, right, bottom } = info.rcWork;
+                let areas = &mut *(areas as *mut Vec<(bool, Area)>);
+                areas.push((info.dwFlags & MONITORINFOF_PRIMARY == 0, Area { x: left, y: top, width: right - left, height: bottom - top }));
+            }
+        }
+        1
+    }
+    let mut areas: Vec<(bool, Area)> = Vec::new();
+    // SAFETY: the list lives until the call returns, which calls the function in this thread.
+    unsafe { EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), Some(add), &raw mut areas as LPARAM) };
+    areas.sort_by_key(|area| area.0);
+    areas.into_iter().map(|area| area.1).collect()
 }
 
 /// The memory of what was drawn goes away with the window.

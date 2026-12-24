@@ -15,7 +15,7 @@ cp "$here"/*.py "$here/../../../packaging/tools-slint.desktop" "$out/work/"
 cp "$1" "$out/work/" 2>/dev/null || true
 strip -o "$out/work/tools-slint" "${PROGRAM:-$here/../../../target/release/tools-slint}"
 cp -L "$(command -v busybox)" "$out/root/bin/"
-modprobe --show-depends 9p > "$out/list"; modprobe --show-depends 9pnet_virtio >> "$out/list"; modprobe --show-depends overlay >> "$out/list"
+modprobe --show-depends 9p > "$out/list"; modprobe --show-depends 9pnet_virtio >> "$out/list"; modprobe --show-depends overlay >> "$out/list"; modprobe --show-depends dummy >> "$out/list"
 at=100
 sed -n 's/^insmod \([^ ]*\).*/\1/p' "$out/list" | while read -r file; do
   at=$((at + 1))
@@ -45,6 +45,8 @@ echo "messagebus:x:101:101::/:/bin/false" >> etc/passwd
 printf 'root:x:0:\ntest:x:1000:\nmessagebus:x:101:\n' > etc/group
 cat proc/sys/kernel/random/uuid | tr -d - > etc/machine-id
 ip link set lo up
+# A network that goes nowhere, so that there is an address.
+ip link add test0 type dummy; ip addr add 192.0.2.5/24 dev test0; ip link set test0 up; ip route add default dev test0
 mkdir -p run/user/1000 tmp/.X11-unix tmp/.ICE-unix; chmod 700 run/user/1000; chmod 1777 tmp/.X11-unix tmp/.ICE-unix
 chown -R 1000:1000 home/test run/user/1000
 exec switch_root /new /usr/bin/setsid /bin/bash /work/start.sh

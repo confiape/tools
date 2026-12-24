@@ -1,0 +1,124 @@
+import { Palette } from "std-widgets.slint";
+import { Theme, ThemeChoice } from "theme.slint";
+import { Icon } from "icons.slint";
+import { Button } from "controls.slint";
+
+export struct MiniLine {
+    label: string,
+    value: string,
+    copyable: bool,
+    /// How full it is, or a negative number.
+    part: float,
+}
+
+/// State of the small status window, which Rust controls.
+export global Mini {
+    in property <string> name;
+    in property <[MiniLine]> lines;
+    /// The addresses do not show, as when sharing the screen.
+    in property <bool> covered;
+    in property <bool> above: true;
+    /// The line that was just copied, or -1.
+    in property <int> copied: -1;
+
+    callback open();
+    callback close();
+    callback cover(bool);
+    callback copy(int);
+}
+
+component Line inherits Rectangle {
+    in property <MiniLine> data;
+    in property <bool> copied;
+    callback copy();
+    height: max(20px, row.preferred-height);
+    row := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 6px;
+        spacing: 6px;
+        Text { width: 62px; text: root.data.label; color: Theme.muted; font-size: 12px; vertical-alignment: center; overflow: elide; }
+        Text {
+            horizontal-stretch: 1;
+            width: 132px;
+            text: root.data.value;
+            color: Theme.text;
+            font-size: 12px;
+            vertical-alignment: center;
+            // An address of IPv6 takes two lines.
+            wrap: char-wrap;
+        }
+        Rectangle {
+            width: 22px;
+            if root.data.copyable: Button {
+                y: (parent.height - self.height) / 2;
+                width: 22px;
+                control-height: 20px;
+                ghost: true;
+                icon: root.copied ? "check" : "copy";
+                ink: root.copied ? Theme.accent : Theme.muted;
+                description: "Copiar " + root.data.label;
+                clicked => { root.copy(); }
+            }
+            if root.data.part >= 0: Rectangle {
+                height: 5px;
+                border-radius: 2.5px;
+                background: Theme.line;
+                clip: true;
+                Rectangle { x: 0px; width: parent.width * clamp(root.data.part, 0, 1); background: root.data.part > 0.9 && root.data.label != "Batería" ? Theme.danger : Theme.accent; }
+            }
+        }
+    }
+}
+
+export component MiniWindow inherits Window {
+    title: "Tools: miniventana";
+    icon: @image-url("../assets/icon.png");
+    no-frame: true;
+    always-on-top: Mini.above;
+    background: Theme.line-strong;
+    default-font-size: 12px;
+    width: 246px;
+    height: content.preferred-height + 2px;
+
+    out property <length> tall: content.preferred-height + 2px;
+
+    property <ThemeChoice> choice: Theme.choice;
+    changed choice => { root.apply-theme(); }
+    init => { root.apply-theme(); }
+    function apply-theme() {
+        Palette.color-scheme = Theme.choice == ThemeChoice.dark ? ColorScheme.dark : Theme.choice == ThemeChoice.light ? ColorScheme.light : ColorScheme.unknown;
+    }
+
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: parent.height - 2px;
+        background: Theme.surface;
+        WindowMoveArea { }
+        content := VerticalLayout {
+            padding-bottom: 6px;
+            alignment: start;
+            spacing: 1px;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-top: 3px;
+                padding-right: 3px;
+                spacing: 1px;
+                Text { horizontal-stretch: 1; min-width: 0px; text: Mini.name; color: Theme.text; font-size: 12px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+                Button {
+                    ghost: true;
+                    width: 26px;
+                    control-height: 24px;
+                    icon: Mini.covered ? "covered" : "eye";
+                    ink: Mini.covered ? Theme.accent : Theme.muted;
+                    description: Mini.covered ? "Mostrar las IP" : "Ocultar las IP";
+                    clicked => { Mini.cover(!Mini.covered); }
+                }
+                Button { ghost: true; width: 26px; control-height: 24px; icon: "window"; ink: Theme.muted; description: "Abrir Tools"; clicked => { Mini.open(); } }
+                Button { ghost: true; width: 26px; control-height: 24px; icon: "close"; ink: Theme.muted; description: "Cerrar la miniventana"; clicked => { Mini.close(); } }
+            }
+            for line[i] in Mini.lines: Line { data: line; copied: Mini.copied == i; copy => { Mini.copy(i); } }
+        }
+    }
+}

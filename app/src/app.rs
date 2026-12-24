@@ -23,6 +23,10 @@ use crate::ui::{self, MainWindow, Shell, Theme, ThemeChoice, ToolGroup, ToolLink
 mod desktop;
 mod incoming;
 #[cfg(not(target_os = "android"))]
+mod mini;
+#[cfg(all(feature = "inspect", target_os = "linux"))]
+pub use desktop::mini_window;
+#[cfg(not(target_os = "android"))]
 pub use desktop::receive_signals;
 #[cfg(target_os = "android")]
 pub use incoming::Shared;
@@ -85,6 +89,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     }
     let services = Arc::new(Services { settings: Settings::load(platform::config_file()), notify });
+    #[cfg(not(target_os = "android"))]
+    platform::prepare_windows()?;
     let window = MainWindow::new()?;
 
     let theme = Theme::get(&window);
@@ -168,7 +174,10 @@ pub fn run() -> Result<(), slint::PlatformError> {
     #[cfg(not(target_os = "android"))]
     let result = if hidden { Ok(()) } else { window.show() }.and_then(|()| slint::run_event_loop_until_quit());
     #[cfg(not(target_os = "android"))]
-    platform::leave();
+    {
+        platform::leave();
+        with(App::close_mini);
+    }
     // Closes the open tool too, which stops its work.
     APP.set(None);
     platform::stop_sound();
@@ -429,6 +438,10 @@ impl App {
 
     fn set_theme(&mut self, choice: ThemeChoice) {
         Theme::get(&self.window).set_choice(choice);
+        #[cfg(not(target_os = "android"))]
+        if let Some(small) = &self.desktop.mini {
+            small.follow_theme(choice);
+        }
         let name = match choice {
             ThemeChoice::System => "system",
             ThemeChoice::Light => "light",

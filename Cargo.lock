@@ -5812,6 +5812,7 @@ dependencies = [
  "async-io",
  "embed-resource",
  "futures-lite",
+ "i-slint-backend-winit",
  "i-slint-core",
  "image",
  "jni 0.22.5",

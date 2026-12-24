@@ -329,6 +329,29 @@ def fake(*command):
     return json.loads(_fakes.stdout.readline())
 
 
+def mini(command="dump"):
+    """The small window, which draws itself and so is not in AT-SPI. Needs a program with
+    the feature `inspect`. "dump" gives its controls, "place" its place and size."""
+    import socket
+
+    with socket.socket(socket.AF_UNIX) as connection:
+        try:
+            connection.connect("\0tools-slint-inspect")
+            connection.sendall(f"mini\t{command}\n".encode())
+            answer = b"".join(iter(lambda: connection.recv(65536), b"")).decode()
+        except ConnectionError:  # It is starting, or it has ended.
+            answer = "closed\n"
+    if command == "place":
+        return None if answer == "closed\n" else tuple(map(int, answer.split()))
+    if command != "dump":
+        return answer.strip()
+    return [] if answer == "closed\n" else [json.loads(line) for line in answer.splitlines()]
+
+
+def mini_texts():
+    return [node["label"] or node["value"] for node in mini()]
+
+
 def shot(name):
     """Only for what cannot be checked as text."""
     from PIL import ImageGrab

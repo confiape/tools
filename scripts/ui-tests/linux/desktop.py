@@ -100,7 +100,7 @@ def tray():
     check("the icon registers", soon(lambda: fake("state")["items"]))
     properties = fake("properties")
     check("with its picture", properties["Id"] == "tools-slint" and [icon[:2] for icon in properties["IconPixmap"]] == [[32, 32], [128, 128]])
-    check("and its menu", [row[1]["label"] for row in fake("menu")[1][2]] == ["Abrir", "Salir"])
+    check("and its menu", [row[1]["label"] for row in fake("menu")[1][2]] == ["Abrir", "Miniventana", "Salir"])
     fill("Títulos, uno por línea", "Hola Mundo")
     before = memory()
     close()

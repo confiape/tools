@@ -42,7 +42,7 @@ pub fn start(window: slint::Weak<crate::ui::MainWindow>) {
             let (send, receive) = sync_channel(1);
             let Some(window) = WINDOW.lock().unwrap_or_else(PoisonError::into_inner).clone() else { continue };
             let asked = slint::invoke_from_event_loop(move || {
-                let _ = send.send(window.upgrade().map(|window| answer(&window, line.trim_end_matches('\n'))).unwrap_or_default());
+                let _ = send.send(window.upgrade().map(|window| ask(window.window(), line.trim_end_matches('\n'))).unwrap_or_default());
             });
             if asked.is_ok() {
                 let _ = (&stream).write_all(receive.recv().unwrap_or_default().as_bytes());
@@ -51,10 +51,27 @@ pub fn start(window: slint::Weak<crate::ui::MainWindow>) {
     });
 }
 
+/// Those that start with "mini" and a tab are for the small window.
+fn ask(window: &slint::Window, command: &str) -> String {
+    match command.strip_prefix("mini\t") {
+        None => answer(window, command),
+        #[cfg(target_os = "linux")]
+        Some(command) => crate::app::mini_window().map_or("closed\n".into(), |mini| {
+            if command == "place" {
+                let (at, size) = (mini.window().position(), mini.window().size());
+                return format!("{} {} {} {}\n", at.x, at.y, size.width, size.height);
+            }
+            answer(mini.window(), command)
+        }),
+        #[cfg(target_os = "android")]
+        Some(_) => "closed\n".into(),
+    }
+}
+
 /// "dump", "press LABEL" or "set LABEL VALUE", separated by tabs.
-fn answer(window: &crate::ui::MainWindow, command: &str) -> String {
-    let inner = WindowInner::from_pub(window.window());
-    let scale = window.window().scale_factor();
+fn answer(window: &slint::Window, command: &str) -> String {
+    let inner = WindowInner::from_pub(window);
+    let scale = window.scale_factor();
     let mut out = Vec::new();
     collect(ItemRc::new_root(inner.component()), LogicalPoint::default(), &mut out);
     for popup in inner.active_popups().iter() {

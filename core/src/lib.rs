@@ -16,6 +16,8 @@ pub mod net;
 pub mod registry;
 pub mod script;
 pub mod shell;
+#[cfg(not(target_os = "android"))]
+pub mod status;
 pub mod text;
 pub mod tools;
 pub mod ui;

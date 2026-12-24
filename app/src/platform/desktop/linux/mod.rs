@@ -12,6 +12,7 @@ use zbus::zvariant::{OwnedValue, Value};
 
 use super::signal::{self, Shortcut, Signal};
 
+pub mod floating;
 mod portal;
 mod tray;
 mod wayland;
@@ -147,6 +148,15 @@ pub fn set_tray(on: bool, patience: std::time::Duration) {
         tray.stop();
     } else if !tray.start_over_bus("tray", move |bus, stopped| tray::run(bus, stopped, patience)) {
         signal::send(Signal::Tray(false));
+    }
+}
+
+/// The mark in the menu of the icon.
+pub fn mark_mini(on: bool) {
+    if tray::IS_MINI_ON.swap(on, std::sync::atomic::Ordering::SeqCst) != on
+        && let Some(Some(bus)) = BUS.get()
+    {
+        async_io::block_on(tray::update_menu(bus.inner()));
     }
 }
 

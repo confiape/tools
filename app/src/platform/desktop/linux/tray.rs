@@ -1,6 +1,7 @@
 //! Icon in the tray: StatusNotifierItem and its menu, over D-Bus.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -98,11 +99,32 @@ impl Item {
 struct Menu;
 
 type Properties = HashMap<&'static str, Value<'static>>;
-const ENTRIES: [(i32, &str); 2] = [(1, "Abrir"), (2, "Salir")];
+const ENTRIES: [(i32, &str); 3] = [(1, "Abrir"), (3, "Miniventana"), (2, "Salir")];
+const MINI: i32 = 3;
+
+pub static IS_MINI_ON: AtomicBool = AtomicBool::new(false);
+/// Changes with the menu.
+static REVISION: AtomicU32 = AtomicU32::new(1);
+
+/// Its mark is another one. Without an icon nobody listens.
+pub async fn update_menu(bus: &Connection) {
+    let revision = REVISION.fetch_add(1, Ordering::SeqCst) + 1;
+    let Ok(emitter) = SignalEmitter::new(bus, MENU_PATH) else { return };
+    let changed = vec![(MINI, properties(MINI))];
+    let _ = Menu::items_properties_updated(&emitter, changed, Vec::new()).await;
+    let _ = Menu::layout_updated(&emitter, revision, 0).await;
+}
 
 fn properties(id: i32) -> Properties {
     match ENTRIES.iter().find(|entry| entry.0 == id) {
-        Some((_, label)) => HashMap::from([("label", Value::from(*label)), ("enabled", true.into()), ("visible", true.into())]),
+        Some((_, label)) => {
+            let mut properties = HashMap::from([("label", Value::from(*label)), ("enabled", true.into()), ("visible", true.into())]);
+            if id == MINI {
+                properties.insert("toggle-type", "checkmark".into());
+                properties.insert("toggle-state", i32::from(IS_MINI_ON.load(Ordering::SeqCst)).into());
+            }
+            properties
+        }
         None => HashMap::from([("children-display", Value::from("submenu"))]),
     }
 }
@@ -112,6 +134,7 @@ fn click(id: i32, event: &str) {
         match id {
             1 => show(),
             2 => signal::send(Signal::Quit),
+            MINI => signal::send(Signal::ToggleMini),
             _ => {}
         }
     }
@@ -142,11 +165,11 @@ impl Menu {
         } else {
             Vec::new()
         };
-        (1, (parent_id, properties(parent_id), children))
+        (REVISION.load(Ordering::SeqCst), (parent_id, properties(parent_id), children))
     }
 
     fn get_group_properties(&self, ids: Vec<i32>, _property_names: Vec<String>) -> Vec<(i32, Properties)> {
-        let known = [0, 1, 2].into_iter().filter(|id| ids.is_empty() || ids.contains(id));
+        let known = [0, 1, 2, MINI].into_iter().filter(|id| ids.is_empty() || ids.contains(id));
         known.map(|id| (id, properties(id))).collect()
     }
 
@@ -170,6 +193,11 @@ impl Menu {
     fn about_to_show_group(&self, _ids: Vec<i32>) -> (Vec<i32>, Vec<i32>) {
         (Vec::new(), Vec::new())
     }
+
+    #[zbus(signal)]
+    async fn items_properties_updated(emitter: &SignalEmitter<'_>, updated: Vec<(i32, Properties)>, removed: Vec<(i32, Vec<String>)>) -> Result<()>;
+    #[zbus(signal)]
+    async fn layout_updated(emitter: &SignalEmitter<'_>, revision: u32, parent: i32) -> Result<()>;
 }
 
 fn icons() -> Vec<Pixmap> {

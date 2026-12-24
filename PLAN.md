@@ -113,6 +113,25 @@ cambia. En Android, Slint solo ofrece Skia.
   archivo sin permiso se explica con un mensaje. No hay permisos nuevos.
 - **Herramienta con trabajo:** lo que llega de fuera se abre al lado, y se conservan hasta tres anteriores con «atrás».
 
+### Miniventana de estado
+
+- **En el mismo proceso.** Un proceso aparte costaba 8,4 MB más. En Windows es una ventana normal de Slint sin marco.
+- **En Linux es una ventana propia de X11** (`app/src/platform/desktop/linux/floating.rs`) que dibuja el `SoftwareRenderer` de Slint,
+  aunque la principal sea de Wayland: un programa de Wayland no puede elegir su sitio ni quedarse encima. Sin servidor X se usa una ventana normal.
+- **Lecturas directas** de `/proc`, `/sys` y Win32, sin bibliotecas nuevas (`core/src/status/`). Procesador, memoria y red cada 2 s; las IP
+  privadas cada 10 s; disco, batería y tiempo encendido cada minuto. Con la ventana cerrada no se mide nada.
+- **IP pública:** al abrir, al cambiar de red y cada 30 min, nunca dos veces en un minuto. Si falla, espera 1, 5, 15 y 30 min.
+- **Sitio:** se guarda la distancia a la esquina más cercana de su pantalla, así que sirve aunque cambie la resolución. Si esa pantalla
+  ya no está, va a la primera.
+- Cerrarla la apaga en «Ajustes». Si era lo último a la vista y no hay bandeja, la app termina.
+
+### Abrir lo que se guarda
+
+- `core/src/tools/saved.rs` es la única pieza: botones para un archivo, filas para varios, y el error. En Android se guarda la dirección
+  de MediaStore, y otra app recibe permiso para leer solo ese archivo.
+- Los programas se reconocen por su extensión (`files::names::is_program`), y no se abren en ningún sistema.
+- El permiso de notificaciones de Android se pide una vez, al empezar la primera descarga o envío. Sin él todo funciona igual.
+
 ### Video, audio y texto de imágenes
 
 Lo que se comparó, con lo que suma a los paquetes:
@@ -230,6 +249,10 @@ Con las herramientas de video, audio y texto de imágenes (la memoria de las dos
 - En un teléfono de verdad y entre dos aparatos en una Wi-Fi, la red y el hallazgo por mDNS están sin probar: se probó con el
   emulador, por dirección, y el hallazgo en una red aislada de Linux.
 
+- **La miniventana en Linux** no tiene accesibilidad: lo que muestra está también en «IP local y pública» y en el sistema. Y usa el proceso
+  XWayland del escritorio, que GNOME inicia si no lo estaba y ocupa su propia memoria.
+- Abrir un archivo de un tipo que nadie reconoce depende del sistema: Android puede ofrecer apps que no lo entienden.
+- En una pantalla pequeña, con un resultado largo, los botones para abrir lo guardado quedan debajo de él.
 - En Android, Slint no publica la pantalla para TalkBack. En Linux y Windows sí hay accesibilidad.
 - El dibujado por software muestra los emojis en un color.
 - La documentación de Slint pide Android 8; el APK declara Android 7 (API 24), sin probar.
@@ -295,3 +318,23 @@ Con las herramientas de video, audio y texto de imágenes (la memoria de las dos
 - Corregido: el atajo a veces no traía la ventana delante de otro programa (2 de 12), si las teclas se soltaban antes de que la
   ventana lo pidiera. Con el cambio, 36 de 36.
 - Sin probar en Windows: soltar archivos, y un Windows sin las extensiones de HEVC y AV1.
+
+## Miniventana y abrir lo guardado (Linux y emulador de Android, 2026-12-24)
+
+- Linux en X11, memoria privada y proporcional (PSS), en MB. La versión anterior: 20,2 y 22,2 abierta, 18,9 y 19,2 en la bandeja.
+
+  | | Privada | PSS |
+  |---|---|---|
+  | Abierta, sin miniventana | 20,2 | 22,2 |
+  | Oculta en la bandeja | 19,2 | 19,6 |
+  | Solo la miniventana, sin IP pública | 20,2 | 20,6 |
+  | Solo la miniventana, con todo | 22,5 | 23,0 |
+  | Las dos ventanas | 23,0 | 25,0 |
+
+- Procesador con la miniventana durante 60 s: 0,05 % de un núcleo.
+- GNOME 50 con Wayland, en una máquina virtual: aparece en su esquina, encima de una ventana maximizada y fuera de la lista de ventanas; se
+  arrastra, vuelve a su sitio, sigue la escala de 150 % que el escritorio da a X11, y lo que copia se pega en un programa de Wayland.
+- Con `strace`: sin la IP pública, ninguna conexión.
+- En el emulador con Android 17: abrir, compartir, ver en Descargas, cada fila de varios archivos, un tipo que ninguna app abre, y la
+  notificación de una descarga con la app en segundo plano.
+- Sin probar: Windows (`mini.ps1`), varias pantallas, KDE y otros escritorios.

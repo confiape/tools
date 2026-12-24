@@ -66,6 +66,10 @@ Los controles que existen están en `core/src/ui.rs`; se dibujan en `app/ui/item
 - **Atajo global**, Ctrl+Mayús+Espacio: trae la ventana, lista para buscar. Viene apagado, y solo funciona mientras Tools está abierta o en la bandeja. En Wayland el sistema pregunta y decide las teclas, y necesita que esté instalado `tools-slint.desktop` (lo hace el `.deb`).
 - **Seguir en la bandeja al cerrar** e **Iniciar con el sistema** vienen apagados también. Si el escritorio no tiene bandeja, o desaparece, la ventana se muestra: nunca queda abierta sin que se vea.
 
+- **Miniventana de estado**: una ventana pequeña y sin bordes con las IP, el procesador, la memoria, la red, el disco, la batería y el tiempo encendido. Se activa en «Ajustes» o en el menú de la bandeja, y viene apagada. Se arrastra a donde quieras y recuerda su sitio. Con «Iniciar con el sistema» aparece sola, sin la ventana principal.
+  - La IP pública se pregunta a ipify.org al abrirla, al cambiar de red y cada media hora. Si se quita en «Ajustes», la miniventana no se conecta a nada. El botón del ojo tapa las IP para compartir la pantalla.
+  - En Wayland funciona a través de XWayland, porque Wayland no deja elegir el sitio ni quedarse encima. Sin XWayland es una ventana normal, y «Ajustes» lo avisa.
+
 **En Android**, «Compartir → Tools» desde otra app recibe textos, enlaces y archivos, uno o varios. Un enlace de video abre
 «Descargar video» sin empezar la descarga; con lo demás se elige la herramienta en una lista corta. La herramienta que estaba abierta
 sigue como estaba al volver atrás. En la página de inicio, «Pegar y detectar» hace lo mismo con el portapapeles.
@@ -79,6 +83,7 @@ La lógica está en `core/src/files/`, y la parte común de sus pantallas en `co
 
 - El trabajo lo hace otro proceso del mismo programa (`tools-slint --worker`), que termina con cada tarea. Un archivo dañado puede tumbar ese proceso, no la ventana, y su memoria se libera al acabar.
 - Nunca se reemplaza ni se borra un archivo. Los resultados se escriben en una carpeta oculta `.tools-slint-…` del destino y se mueven al terminar con un nombre libre. Solo «Renombrar archivos» cambia los originales, después de confirmar, y se puede deshacer.
+- Al terminar se puede abrir el resultado o su carpeta y, si son varios, cada archivo pulsando su fila. En Android, también compartirlo o verlo en Descargas. Siempre hay que pulsar: nada se abre solo. Los programas y scripts no se abren desde aquí, solo se muestra su carpeta. Es la misma pieza para todas las herramientas, `core/src/tools/saved.rs`.
 - En Android los archivos se leen sin copiarlos ni pedir permisos, y los resultados van a Descargas (Android 10 o posterior). Si la app pasa a segundo plano, el sistema puede pausar el trabajo.
 
 ## Video, audio y texto de imágenes
@@ -99,7 +104,7 @@ de seis cifras, que se escribe en el otro, y después acepta o rechaza viendo qu
 - Se encuentran por mDNS. Si la red no lo deja pasar, se escribe la dirección que muestra el que recibe.
 - Va cifrado con TLS 1.3, y el código prueba que al otro lado está el aparato correcto (SPAKE2). El código sirve una vez y a los tres errores se deja de recibir. El detalle está en [PLAN.md](PLAN.md).
 - Los archivos van a Descargas, con un nombre seguro y sin reemplazar ninguno. Hasta 1000 cada vez, de cualquier tamaño que quepa. Si algo falla o se cancela, no queda nada a medias, y no se puede reanudar.
-- En Android, un servicio en primer plano mantiene el envío con la app en segundo plano. Desde Android 17 el sistema pide permiso para usar la red local.
+- En Android, un servicio en primer plano mantiene el envío con la app en segundo plano, y una notificación avisa al terminar: al pulsarla se abre el archivo, o la app si son varios. Desde Android 17 el sistema pide permiso para usar la red local.
 
 ## Descargar video
 

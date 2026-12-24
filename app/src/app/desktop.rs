@@ -22,10 +22,12 @@ pub struct Desktop {
     pub is_hidden: bool,
     pub is_focused: bool,
     /// The icon is on the screen.
-    has_tray: bool,
+    pub has_tray: bool,
     shortcut: Shortcut,
     /// The last screen of the tool while the window was hidden.
     late: Option<View>,
+    /// The small window, while it is on the screen.
+    pub mini: Option<super::mini::Small>,
 }
 
 /// Before anything else in the process.
@@ -43,6 +45,9 @@ pub fn connect(options: &Options) {
     options.on_set_shortcut(|on, choice| with(|app| app.set_shortcut(on.then_some(choice as usize))));
     options.on_set_tray(|on| with(|app| app.set_tray(on)));
     options.on_set_autostart(|on| with(|app| app.set_autostart(on)));
+    options.on_set_mini(|on| with(|app| app.set_mini(on)));
+    options.on_set_mini_above(|on| with(|app| app.set_mini_above(on)));
+    options.on_set_mini_part(|at, on| with(|app| app.set_mini_part(at as usize, on)));
     options.on_dismiss_notice(|| with(App::dismiss_notice));
 }
 
@@ -51,11 +56,11 @@ pub fn receive_signals() {
 }
 
 impl App {
-    fn options(&self) -> Options<'_> {
+    pub(super) fn options(&self) -> Options<'_> {
         Options::get(&self.window)
     }
 
-    fn is_on(&self, setting: &str) -> bool {
+    pub(super) fn is_on(&self, setting: &str) -> bool {
         self.services.setting(setting).as_deref() == Some("on")
     }
 
@@ -69,7 +74,8 @@ impl App {
 
     pub fn start_desktop(&mut self, hidden: bool) {
         self.desktop.is_hidden = hidden;
-        if hidden || self.is_on("tray") {
+        let has_mini = self.is_on("mini");
+        if self.is_on("tray") || (hidden && !has_mini) {
             platform::set_tray(true, if hidden { SESSION_START } else { NORMAL });
         }
         let shortcut = self.wanted_shortcut();
@@ -81,11 +87,16 @@ impl App {
         options.set_tray(self.is_on("tray"));
         options.set_shortcut(shortcut.is_some());
         options.set_shortcut_choice(shortcut.unwrap_or_default() as i32);
+        options.set_mini_above(self.is_mini_above());
+        options.set_mini_parts(ModelRc::new(VecModel::from(super::mini::parts(&self.hidden_parts()))));
+        if has_mini {
+            self.set_mini(true);
+        }
         self.window.window().on_close_requested(|| with(App::close));
     }
 
     fn close(&mut self) -> CloseRequestResponse {
-        if self.is_on("tray") && self.desktop.has_tray {
+        if (self.is_on("tray") && self.desktop.has_tray) || self.desktop.mini.is_some() {
             self.desktop.is_hidden = true;
             self.desktop.is_focused = false;
             self.hide_offer();
@@ -114,10 +125,22 @@ impl App {
             Signal::Quit => {
                 let _ = slint::quit_event_loop();
             }
+            Signal::ToggleMini => self.set_mini(!self.is_on("mini")),
+            Signal::MiniLost => {
+                self.close_mini();
+                // The desktop starts its X server again.
+                Timer::single_shot(NORMAL, || {
+                    with(|app| {
+                        if app.is_on("mini") {
+                            app.set_mini(true);
+                        }
+                    });
+                });
+            }
             Signal::Tray(is_shown) => {
                 self.desktop.has_tray = is_shown;
                 self.update_tray_note();
-                if !is_shown && self.desktop.is_hidden {
+                if !is_shown && self.desktop.is_hidden && self.desktop.mini.is_none() {
                     self.show_window(None);
                 }
             }
@@ -242,6 +265,12 @@ impl App {
         self.options().set_notice(SharedString::default());
         self.keep_focus();
     }
+}
+
+/// For the tests.
+#[cfg(all(feature = "inspect", target_os = "linux"))]
+pub fn mini_window() -> Option<crate::ui::MiniWindow> {
+    super::with(|app| app.desktop.mini.as_ref().map(|small| small.window.clone_strong()))
 }
 
 pub fn is_page(name: &str) -> bool {

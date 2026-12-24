@@ -1,93 +1,6 @@
 """The app in a real GNOME on Wayland: its tray, its portal for the global shortcut, who
 has the keyboard, and the clipboard. For gnome.sh."""
-from driver import *
-
-SETTINGS = HOME + "/.config/tools-slint/settings"
-failed = 0
-
-
-def check(what, value):
-    global failed
-    print("ok  " if value else "FAIL", what, "" if value else text()[:900], flush=True)
-    failed += not value
-
-
-def soon(condition, seconds=8):
-    try:
-        return bool(wait(condition, seconds))
-    except TimeoutError:
-        return False
-
-
-def call(name, path, interface, method, arguments=None):
-    return bus.call_sync(name, path, interface, method, arguments, None, 0, 10000, None).unpack()
-
-
-REMOTE = "org.gnome.Mutter.RemoteDesktop"
-keyboard = call(REMOTE, "/org/gnome/Mutter/RemoteDesktop", REMOTE, "CreateSession")[0]
-call(REMOTE, keyboard, REMOTE + ".Session", "Start")
-CONTROL, SHIFT, ALT, SPACE, ESCAPE, F4 = 0xFFE3, 0xFFE1, 0xFFE9, 0x20, 0xFF1B, 0xFFC1
-
-
-def press(*symbols):
-    for down, each in ((True, symbols), (False, symbols[::-1])):
-        for symbol in each:
-            call(REMOTE, keyboard, REMOTE + ".Session", "NotifyKeyboardKeysym", GLib.Variant("(ub)", (symbol, down)))
-            time.sleep(0.03)
-    time.sleep(0.3)
-
-
-def frame():
-    return next((node for node in nodes() if role_of(node) == "frame"), None)
-
-
-def is_shown():
-    return frame() is not None and any(name_of(node) == "Tema del sistema. Cambiar" for node in nodes())
-
-
-def is_active():
-    node = frame()
-    return node is not None and has_state(node, "ACTIVE")
-
-
-def act(name):
-    """The accessibility action of a control, since the mouse of XTest does not reach Wayland."""
-    node = wait(lambda: find(name, "button") or find(name, "push button") or find(name, "toggle button") or find(name, "check box") or find(name, "list item"))
-    Atspi.Action.do_action(node, 0)
-    time.sleep(0.4)
-
-
-def others():
-    """What the other programs show, such as the question about the shortcut."""
-    pending = [child for child in programs() if process_of(child) != app.pid and name_of(child) not in ("gnome-shell", "mutter-x11-frames")]
-    while pending:
-        node = pending.pop()
-        if node is None:
-            continue
-        yield node
-        try:
-            pending.extend(node.get_child_at_index(at) for at in range(node.get_child_count()))
-        except GLib.Error:
-            pass
-
-
-def items():
-    return call("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", ("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")))[0]
-
-
-def launch(*arguments):
-    import driver
-    driver.app = subprocess.Popen([PROGRAM, *arguments], stderr=open(ROOT + "/app.txt", "a"))
-    globals()["app"] = driver.app
-
-
-def other_window():
-    """Something else takes the keyboard."""
-    code = "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk; w=Gtk.Window(title='otra'); w.add(Gtk.Entry(text='docker run -d -p 80:80 nginx')); w.show_all(); Gtk.main()"
-    program = subprocess.Popen([sys.executable, "-c", code], env={**os.environ, "GDK_BACKEND": "wayland"}, stderr=subprocess.DEVNULL)
-    assert soon(lambda: not is_active()), "the other window did not take the keyboard"
-    return program
-
+from shell import *
 
 # The session starts with the list of windows open, which keeps the keyboard.
 press(ESCAPE)
@@ -130,9 +43,9 @@ print("     ", items())
 time.sleep(1)
 before = memory()
 press(ALT, F4)
-check("closing hides it", soon(lambda: not is_shown()) and app.poll() is None)
+check("closing hides it", soon(lambda: not is_shown()) and current().poll() is None)
 time.sleep(1.5)
-ticks = lambda: sum(map(int, open(f"/proc/{app.pid}/stat").read().rsplit(")", 1)[1].split()[11:13]))
+ticks = lambda: sum(map(int, open(f"/proc/{current().pid}/stat").read().rsplit(")", 1)[1].split()[11:13]))
 start_ticks = ticks()
 time.sleep(5)
 print("     memory (private, proportional):", before, "hidden:", memory(), "processor in 5 s:", ticks() - start_ticks, "ticks")
@@ -175,14 +88,14 @@ press(ALT, 0xFF09)
 check("what a Wayland program copies is suggested too", soon(is_active) and soon(lambda: "Copiaste" in text() and "docker" in text().split("Copiaste")[1][:60]))
 other.terminate()
 other.wait()
-app.terminate()
-app.wait()
+current().terminate()
+current().wait()
 time.sleep(1)
 launch("--hidden")
 time.sleep(3)
 check("it starts hidden in the tray", items() and not is_shown())
 print("     memory when it starts hidden:", memory())
-app.terminate()
-app.wait()
+current().terminate()
+current().wait()
 print(open(ROOT + "/app.txt").read())
-sys.exit(failed > 0)
+result()

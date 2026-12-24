@@ -12,8 +12,10 @@ use super::Saved;
 
 pub mod autostart;
 pub mod signal;
+mod place;
 mod sound;
 use crate::app::in_big_thread;
+pub use place::{Area, Place};
 pub use sound::{play, stop_sound};
 
 #[cfg(not(windows))]
@@ -21,9 +23,11 @@ mod linux;
 #[cfg(windows)]
 mod windows;
 #[cfg(not(windows))]
-pub use linux::{activate, claim, clipboard_image, peek_clipboard, release_memory, set_shortcut, set_tray, system_chooses_shortcut};
+pub use linux::floating::{copy as copy_from_mini, create as create_mini, follow_scale, is_free as is_mini_free, prepare as prepare_windows, prepare_window as prepare_mini, screens};
+#[cfg(not(windows))]
+pub use linux::{activate, claim, clipboard_image, mark_mini, peek_clipboard, release_memory, set_shortcut, set_tray, system_chooses_shortcut};
 #[cfg(windows)]
-pub use windows::{activate, claim, clipboard_image, leave, peek_clipboard, release_memory, set_shortcut, set_tray, system_chooses_shortcut};
+pub use windows::{activate, claim, clipboard_image, copy_from_mini, create_mini, follow_scale, is_mini_free, leave, mark_mini, peek_clipboard, prepare_mini, prepare_windows, screens, release_memory, set_shortcut, set_tray, system_chooses_shortcut};
 
 const MAX_CLIPBOARD_IMAGE: usize = 256 * 1024 * 1024;
 

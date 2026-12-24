@@ -9,9 +9,9 @@ use crate::ui::{Cell, Row, Ui};
 use super::net_panel::REFRESH;
 
 /// They answer with the address of who asks, and nothing else.
-const SERVICES: [&str; 2] = ["https://api.ipify.org", "https://api6.ipify.org"];
+pub const SERVICES: [&str; 2] = ["https://api.ipify.org", "https://api6.ipify.org"];
 
-fn ask(url: &str, stop: &Stop) -> Result<IpAddr> {
+pub fn ask(url: &str, stop: &Stop) -> Result<IpAddr> {
     let response = http::send(&http::Request::get(url), 1000, stop, &|_| {})?;
     let ip = std::str::from_utf8(&response.body).ok().and_then(|text| text.trim().parse().ok());
     ip.filter(|_| response.status == 200).ok_or_else(|| Error::new("El servicio respondió otra cosa. Prueba más tarde"))

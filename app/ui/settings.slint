@@ -60,7 +60,19 @@ export component SettingsPage inherits VerticalLayout {
         Check { text: "Seguir en la bandeja al cerrar"; checked: Options.tray; toggled(on) => { Options.set-tray(on); } }
     }
     if Options.is-desktop: Setting {
-        hint: "Al iniciar tu sesión, Tools empieza oculta en la bandeja. Si no hay bandeja, muestra la ventana.";
+        hint: "Una ventana pequeña en una esquina con la red y el estado del equipo. Arrástrala a donde quieras. La IP pública se pregunta a ipify.org al abrirla, al cambiar de red y cada media hora; si la quitas, no se conecta a nada.";
+        note: Options.mini ? Options.mini-note : "";
+        Check { text: "Miniventana de estado"; checked: Options.mini; toggled(on) => { Options.set-mini(on); } }
+    }
+    if Options.is-desktop && Options.mini: FlexboxLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 2px;
+        alignment: start;
+        Check { text: "Siempre encima"; description: "Miniventana siempre encima"; checked: Options.mini-above; toggled(on) => { Options.set-mini-above(on); } }
+        for part[i] in Options.mini-parts: Check { text: part.name; description: "Miniventana: " + part.name; checked: part.shown; toggled(on) => { Options.set-mini-part(i, on); } }
+    }
+    if Options.is-desktop: Setting {
+        hint: "Al iniciar tu sesión, Tools empieza oculta en la bandeja, o solo con la miniventana si la usas. Si no hay bandeja ni miniventana, muestra la ventana.";
         note: Options.autostart-note;
         failed: true;
         Check { text: "Iniciar con el sistema"; checked: Options.autostart; toggled(on) => { Options.set-autostart(on); } }

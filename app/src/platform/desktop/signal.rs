@@ -10,6 +10,11 @@ pub enum Signal {
     /// The global shortcut.
     Search { token: Option<String> },
     Quit,
+    /// Show or close the small window.
+    ToggleMini,
+    /// The desktop closed the small window by itself.
+    #[cfg_attr(windows, allow(dead_code))]
+    MiniLost,
     /// Whether the icon is on the screen, so the window can hide.
     Tray(bool),
     Shortcut(Shortcut),

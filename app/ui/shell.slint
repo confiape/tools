@@ -65,6 +65,12 @@ export global Shell {
     callback dismiss-offer();
 }
 
+/// Something that the small window can show.
+export struct MiniPart {
+    name: string,
+    shown: bool,
+}
+
 /// What only computers have.
 export global Options {
     in property <bool> is-desktop;
@@ -79,6 +85,10 @@ export global Options {
     in property <string> tray-note;
     in property <bool> autostart;
     in property <string> autostart-note;
+    in property <bool> mini;
+    in property <bool> mini-above;
+    in property <string> mini-note;
+    in property <[MiniPart]> mini-parts;
     /// Shown once in the start page.
     in property <string> notice;
 
@@ -86,5 +96,8 @@ export global Options {
     callback set-shortcut(bool, int);
     callback set-tray(bool);
     callback set-autostart(bool);
+    callback set-mini(bool);
+    callback set-mini-above(bool);
+    callback set-mini-part(int, bool);
     callback dismiss-notice();
 }

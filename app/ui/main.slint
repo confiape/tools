@@ -5,10 +5,11 @@ import { Button, ScrollThumb } from "controls.slint";
 import { Callout, ToolView } from "items.slint";
 import { Chooser, Home, Navigation, Search } from "menu.slint";
 import { SettingsPage } from "settings.slint";
-import { Options, Shell, ToolGroup, ToolLink } from "shell.slint";
+import { Mini, MiniLine, MiniWindow } from "mini.slint";
+import { MiniPart, Options, Shell, ToolGroup, ToolLink } from "shell.slint";
 import { App, Arrangement, CellData, ItemData, Kind, RowData, SectionData, Tone } from "types.slint";
 
-export { App, Arrangement, CellData, ItemData, Kind, Options, RowData, SectionData, Shell, Theme, ThemeChoice, Tone, ToolGroup, ToolLink }
+export { App, Arrangement, CellData, ItemData, Kind, Mini, MiniLine, MiniPart, MiniWindow, Options, RowData, SectionData, Shell, Theme, ThemeChoice, Tone, ToolGroup, ToolLink }
 
 component Fact inherits HorizontalLayout {
     in property <string> name;
@@ -24,7 +25,7 @@ component About inherits VerticalLayout {
         alignment: start;
         Text {
             max-width: 560px;
-            text: "Herramientas de programador que funcionan sin conexión. Lo que escribes no sale del dispositivo ni se guarda. Las excepciones son «Descargar video» y las herramientas de «Red», que se conectan solo cuando lo pides. «Encender un equipo» recuerda los equipos hasta que los olvidas.";
+            text: "Herramientas de programador que funcionan sin conexión. Lo que escribes no sale del dispositivo ni se guarda. Las excepciones son «Descargar video» y las herramientas de «Red», que se conectan solo cuando lo pides, y la IP pública de la miniventana, si la activas. «Encender un equipo» recuerda los equipos hasta que los olvidas.";
             color: Theme.text;
             font-size: Theme.font;
             wrap: word-wrap;

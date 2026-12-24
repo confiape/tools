@@ -119,6 +119,11 @@ try {
   $drop = (Get-Nodes | Where-Object { $_.Type -ne 'Text' -and $_.Name -match '^Elige' } | Select-Object -First 1).Name
   Select-Files $drop @("$work\uno.png", "$work\dos.png")
   Press-Node 'Convertir 2 imágenes'
+  Wait-Text 'Guardado:' 30 | Out-Null
+  # The rows are below what the window shows.
+  $box = $Root.Current.BoundingRectangle
+  [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ([int]($box.X + $box.Width * 0.65)), ([int]($box.Y + $box.Height * 0.6))
+  1..15 | ForEach-Object { [Native]::mouse_event(0x800, 0, 0, [uint32]4294967176, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
   Check 'several files: each has its row' (Soon { @(Get-Nodes | Where-Object { $_.Type -eq 'Button' -and $_.Name -match '^Abrir (uno|dos)\.' }).Count -eq 2 } 30)
   $row = Get-Nodes | Where-Object { $_.Type -eq 'Button' -and $_.Name -match '^Abrir (uno|dos)\.' } | Select-Object -First 1
   $pattern = $null

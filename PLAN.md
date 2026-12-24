@@ -337,4 +337,15 @@ Con las herramientas de video, audio y texto de imágenes (la memoria de las dos
 - Con `strace`: sin la IP pública, ninguna conexión.
 - En el emulador con Android 17: abrir, compartir, ver en Descargas, cada fila de varios archivos, un tipo que ninguna app abre, y la
   notificación de una descarga con la app en segundo plano.
-- Sin probar: Windows (`mini.ps1`), varias pantallas, KDE y otros escritorios.
+- Sin probar: varias pantallas, KDE y otros escritorios.
+
+## Miniventana y abrir lo guardado en Windows 11 (VM, 2026-12-24)
+
+- Pasan `mini.ps1`, `desktop.ps1`, `media.ps1` (sin `-More`, `-Long` ni `-Net`) y `smoke.ps1` (55 herramientas).
+- Memoria reservada: 3,3 MB en la bandeja, 4,1 MB solo con la miniventana y 8,3 MB con las dos. Procesador con la miniventana en
+  60 s: 0,03 a 0,05 % de un núcleo.
+- Los archivos guardados se abren desde su fila, y de un `.bat` solo se ofrece la carpeta.
+- **Pendiente: Defender bloqueó el instalador** (`Trojan:Win32/Bearfoos.B!ml`, detección por aprendizaje automático). El programa,
+  revisado aparte desde el ZIP, sale limpio, y con él se hicieron las pruebas. Va cambiando entre versiones, así que lo que lo
+  resuelve es firmarlo o informar el falso positivo a Microsoft.
+- Sin probar: el instalador de esta versión, escalas de 125 y 150 %, varias pantallas.

@@ -4,8 +4,6 @@ Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
-; Windows 10 and 11 share this identifier, which is also the one of windows.manifest.
-ManifestSupportedOS Win10
 
 !include MUI2.nsh
 !include FileFunc.nsh

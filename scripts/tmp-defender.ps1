@@ -45,6 +45,7 @@ if ($env:WIX) {
 Get-ChildItem files -File | ForEach-Object {
   "--- $($_.Name) $($_.Length) $((Get-FileHash $_.FullName).Hash)"
   & $tool -Scan -ScanType 3 -File $_.FullName -DisableRemediation; "exit $LASTEXITCODE"
+  & $tool -TrustCheck -File $_.FullName; "trust $LASTEXITCODE"
 }
 "--- control: the harmless EICAR test file"
 $control = "$env:RUNNER_TEMP\control.txt"

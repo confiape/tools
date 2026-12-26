@@ -199,6 +199,14 @@ pub const TOOLS: &[Tool] = &[
         show: tools::archive::show,
     },
     Tool {
+        id: "pdf-view",
+        name: "Ver PDF",
+        description: "Página por página, sin cambiar el archivo",
+        category: "files",
+        keywords: &["abrir pdf", "leer pdf", "visor", "visualizar", "lector", "viewer", "reader"],
+        show: tools::pdf_view::show,
+    },
+    Tool {
         id: "pdf-merge",
         name: "Unir PDF",
         description: "Varios PDF en uno, en el orden que quieras",
@@ -505,6 +513,7 @@ mod tests {
             ("jq", "jsonpath"),
             ("bash", "escape"),
             ("youtube", "video-download"),
+            ("abrir pdf", "pdf-view"),
             ("unir pdf", "pdf-merge"),
             ("dividir pdf", "pdf-pages"),
             ("jpg a pdf", "images-pdf"),

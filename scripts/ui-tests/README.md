@@ -37,6 +37,9 @@ quede nada. `LONG` es un video de una hora o más. Con `net` también descarga d
 
 `open.py` prueba abrir lo que se guarda, con un `xdg-open` que solo apunta lo que se le pide.
 
+`pdf.py` prueba «Ver PDF»: pasar páginas, zoom, mover la página y archivos dañados. Con `BIG=archivo.pdf` solo mide lo que tardan sus
+páginas y la memoria.
+
 `mini.py` prueba la miniventana en X11, y `mini_gnome.py` en GNOME con Wayland (con `gnome.sh`): sitio, arrastrar, quedarse encima,
 copiar y escala. Necesitan el programa con `--features inspect`, porque esa ventana no tiene accesibilidad en Linux.
 `STRACE=1` comprueba además que sin la IP pública no sale nada a la red:
@@ -72,6 +75,7 @@ adb -s emulator-5580 install -r target/android/tools-slint_*_x86_64-inspect.apk
 python3 scripts/ui-tests/android/smoke.py
 python3 scripts/ui-tests/android/share.py      # «Compartir» desde otras apps
 python3 scripts/ui-tests/android/media.py hevc.mp4 av1.mp4   # video, audio y texto de imágenes; NET=1 descarga una lista
+python3 scripts/ui-tests/android/pdf.py        # ver un PDF que comparte otra app
 python3 scripts/ui-tests/android/open.py       # abrir y compartir lo guardado; NET=1 prueba la notificación de una descarga
 scripts/ui-tests/android/emulator.sh stop
 ```

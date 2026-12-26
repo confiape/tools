@@ -230,6 +230,15 @@ impl Pixels {
         self.to_png_with(if self.data.len() > 12_000_000 { 0 } else { 2 })
     }
 
+    /// For an image that is only going to be shown: some ten times faster, and bigger. Only for RGB.
+    pub fn to_quick_png(&self) -> Result<Vec<u8>> {
+        use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+        use image::{ExtendedColorType, ImageEncoder};
+        let mut out = Vec::new();
+        PngEncoder::new_with_quality(&mut out, CompressionType::Fast, FilterType::Up).write_image(&self.data, self.width, self.height, ExtendedColorType::Rgb8).map_err(broken)?;
+        Ok(out)
+    }
+
     /// `level` goes from 0, the fastest, to 6.
     pub fn to_png_with(&self, level: u8) -> Result<Vec<u8>> {
         use oxipng::{BitDepth, ColorType, Options, RawImage};

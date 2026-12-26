@@ -69,6 +69,7 @@ impl Task {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Found {
     Pdf(pdf::Info),
+    Page(pdf::Shown),
     Archive(archive::Listing),
     Metadata(picture::metadata::Metadata),
     Media(media::Info),

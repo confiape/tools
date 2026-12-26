@@ -1,6 +1,6 @@
 export enum Kind {
     panel, field, input, query, segmented, check, select, button, save, error, success, warnings,
-    note, status, heading, table, file-drop, image, progress, details, bullets, diff, markdown,
+    note, status, heading, table, file-drop, image, page, progress, details, bullets, diff, markdown,
     grid, clocks, big-time, copy, paste,
 }
 
@@ -86,6 +86,8 @@ export struct ItemData {
     tone: Tone,
     icon: string,
     progress: float,
+    /// Width of a page, where 1 is the one of its frame.
+    zoom: float,
     /// -1 without a position.
     offset: int,
     target: string,
@@ -120,6 +122,8 @@ export global App {
     callback checked(id: string, value: bool);
     callback chosen(id: string, index: int);
     callback clicked(id: string);
+    /// Pixels of the screen that an item has from side to side.
+    callback resized(id: string, width: int);
     callback cell-edited(id: string, row: int, column: int, text: string);
     /// Whether the only change is a new line.
     pure callback is-enter(before: string, after: string) -> bool;
@@ -143,6 +147,17 @@ export global App {
     in property <string> feedback-key;
     in property <bool> feedback-ok;
     in property <string> feedback-text;
+
+    /// How much an item with its own scrolling has asked the tool to move, in total.
+    out property <length> scrolled;
+    public function scroll(distance: length) { scrolled += distance; }
+    /// Place in the window that must be seen, if it is above of what the tool shows.
+    out property <length> brought;
+    out property <int> bring-serial;
+    public function bring(y: length) {
+        brought = y;
+        bring-serial += 1;
+    }
 
     /// Text control that must take the focus, and the bytes to select.
     out property <string> focus-id;

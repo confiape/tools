@@ -198,6 +198,34 @@ fn explains_files_that_it_cannot_open() {
     }
 }
 
+/// Made with `mutool clean -E`, with a password only for its owner: they open without it.
+#[test]
+fn shows_the_ones_that_only_limit_the_copies() {
+    let scratch = Scratch::new();
+    let shown = |name: &str| perform(Any::Pdf(Task::Show { page: 0, width: 40 }), &[Input::from_path(&scratch.0.join(name))], &scratch.0).remove(0);
+    for (name, data) in [("aes.pdf", &include_bytes!("../../../data/test/limited-aes-256.pdf")[..]), ("rc4.pdf", include_bytes!("../../../data/test/limited-rc4-128.pdf"))] {
+        scratch.file(name, data);
+        let Ok(Found::Page(page)) = shown(name) else { panic!("{name}") };
+        let image = super::super::picture::pixels::read(&page.png, super::super::picture::Kind::Png).unwrap();
+        assert_eq!((page.pages, image.width, image.height, image.channels), (1, 40, 20, 3));
+        assert_eq!(image.data[..3], [255, 0, 0], "{name}: its content was read");
+        assert!(run_with(&scratch, Task::Extract(vec![0]), &[name]).unwrap_err().contains("contraseña"));
+    }
+    let zeros = "00".repeat(32);
+    let locked = String::from_utf8(sample_pdf(1)).unwrap().replace("/Info<<", &format!("/ID[<00><00>]/Encrypt<</Filter/Standard/V 1/R 2/P -4/O<{zeros}>/U<{zeros}>>>/Info<<"));
+    scratch.file("clave.pdf", locked);
+    assert!(shown("clave.pdf").unwrap_err().contains("contraseña"));
+}
+
+/// The image of a page reaches the window as text.
+#[test]
+fn a_page_survives_the_trip() {
+    let page = Found::Page(Shown { pages: 3, png: vec![0, 255, 7].into() });
+    let text = serde_json::to_string(&page).unwrap();
+    assert!(text.contains("\"AP8H\""), "{text}");
+    assert_eq!(serde_json::from_str::<Found>(&text).unwrap(), page);
+}
+
 #[test]
 fn finds_any_protection() {
     for (data, is_encrypted) in [("trailer<</Encrypt 5 0 R>>", true), ("/Encrypt<</V 4>>", true), ("/EncryptMetadata false", false), ("(/Encrypt)", false), ("/", false)] {

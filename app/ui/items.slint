@@ -375,6 +375,145 @@ component Picture inherits VerticalLayout {
     if root.item.image-size != "" && root.item.width == 0px: Label { text: root.item.image-size; color: Theme.muted; }
 }
 
+/// Page of a document, which moves inside of its frame in both directions.
+component PageView inherits Rectangle {
+    in property <ItemData> item;
+    /// What the window shows of the whole tool.
+    in property <length> visible-height;
+    property <length> page-width: root.width * item.zoom;
+    property <length> page-height: item.image.width <= 0 ? 0px : page-width * (item.image.height / item.image.width);
+    property <int> pixels: round(root.width / 1phx);
+    property <int> reported;
+    property <int> revision: item.revision;
+    property <length> last-width;
+
+    /// The one of the controls above, to see them and the page at the same time.
+    property <length> controls: (root.width < 620px ? 2 : 1) * (Theme.touch ? 58px : 42px);
+    // A finger cannot move something up and down inside of what moves in the same way,
+    // so there the page has all its height and only moves to the sides.
+    height: max(240px, Theme.touch ? root.page-height : root.visible-height - root.controls - 54px);
+    background: Theme.sunken;
+    clip: true;
+    accessible-role: image;
+    accessible-label: root.item.label + (root.item.message == "" ? "" : ". " + root.item.message);
+
+    function move(x: length, y: length) {
+        frame.content-x = min(0px, max(x, frame.width - frame.content-width));
+        frame.content-y = min(0px, max(y, frame.height - frame.content-height));
+    }
+    changed revision => {
+        root.move(frame.content-x, 0px);
+        if (Theme.touch) {
+            App.bring(root.absolute-position.y - root.controls - Theme.gap);
+        }
+    }
+    // The middle of what is seen stays there with another size.
+    changed page-width => {
+        if (root.last-width > 0px && root.page-width > 0px) {
+            root.move((frame.content-x - frame.width / 2) * (root.page-width / root.last-width) + frame.width / 2,
+                (frame.content-y - frame.height / 2) * (root.page-width / root.last-width) + frame.height / 2);
+        }
+        root.last-width = root.page-width;
+    }
+    init => { root.last-width = root.page-width; }
+
+    // Each size draws the page again, so while the window changes it waits for the last one.
+    Timer {
+        interval: root.reported == 0 ? 1ms : 250ms;
+        running: root.pixels > 0 && root.pixels != root.reported;
+        triggered => {
+            root.reported = root.pixels;
+            App.resized(root.item.id, root.pixels);
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.modifiers.control || event.modifiers.alt || event.modifiers.meta) {
+                return reject;
+            }
+            if (event.text == Key.LeftArrow) {
+                App.clicked("previous");
+            } else if (event.text == Key.RightArrow) {
+                App.clicked("next");
+            } else if (event.text == Key.UpArrow) {
+                root.move(frame.content-x, frame.content-y + 60px);
+            } else if (event.text == Key.DownArrow) {
+                root.move(frame.content-x, frame.content-y - 60px);
+            } else if (event.text == Key.PageUp) {
+                root.move(frame.content-x, frame.content-y + frame.height * 0.9);
+            } else if (event.text == Key.PageDown || event.text == " ") {
+                root.move(frame.content-x, frame.content-y - frame.height * 0.9);
+            } else if (event.text == Key.Home) {
+                root.move(frame.content-x, 0px);
+            } else if (event.text == Key.End) {
+                root.move(frame.content-x, -frame.content-height);
+            } else {
+                return reject;
+            }
+            accept
+        }
+        frame := Flickable {
+            content-width: max(self.width, root.page-width);
+            content-height: max(self.height, root.page-height);
+            TouchArea {
+                clicked => { keys.focus(); }
+                // The frame would keep the wheel at its limits, with no way out of it.
+                scroll-event(event) => {
+                    if (event.delta-x == 0px && (event.delta-y > 0px ? frame.content-y >= 0px : frame.content-y <= frame.height - frame.content-height)) {
+                        App.scroll(event.delta-y);
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            Image {
+                x: (parent.content-width - self.width) / 2;
+                y: 0px;
+                width: root.page-width;
+                height: root.page-height;
+                source: root.item.image;
+                image-fit: fill;
+                accessible-role: none;
+            }
+        }
+    }
+    if root.item.message != "": Rectangle {
+        y: 12px;
+        width: waiting.preferred-width;
+        height: waiting.preferred-height;
+        border-radius: Theme.radius;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.line;
+        waiting := HorizontalLayout {
+            padding: 8px;
+            Label { text: root.item.message; accessible-role: none; }
+        }
+    }
+    ScrollThumb {
+        x: parent.width - self.width;
+        y: 0px;
+        width: 10px;
+        height: parent.height;
+        content: frame.content-height;
+        visible-size: frame.height;
+        offset <=> frame.content-y;
+    }
+    ScrollThumb {
+        x: 0px;
+        y: parent.height - self.height;
+        width: parent.width - 10px;
+        height: 10px;
+        horizontal: true;
+        content: frame.content-width;
+        visible-size: frame.width;
+        offset <=> frame.content-x;
+    }
+    Rectangle { border-width: 1px; border-color: Theme.line; }
+    FocusRing { active: keys.has-focus; }
+}
+
 component Progress inherits VerticalLayout {
     in property <ItemData> item;
     spacing: 6px;
@@ -719,6 +858,7 @@ component Clocks inherits VerticalLayout {
 component ItemView inherits VerticalLayout {
     in property <ItemData> item;
     in property <length> available;
+    in property <length> visible-height;
     if item.kind == Kind.panel: Panel { item: root.item; }
     if item.kind == Kind.field: Field { item: root.item; }
     if item.kind == Kind.input: Input { item: root.item; available: root.available; }
@@ -799,6 +939,7 @@ component ItemView inherits VerticalLayout {
     if item.kind == Kind.table: Table { item: root.item; available: root.available; }
     if item.kind == Kind.file-drop: FileDrop { item: root.item; }
     if item.kind == Kind.image: Picture { item: root.item; available: root.available; }
+    if item.kind == Kind.page: PageView { item: root.item; width: root.available; visible-height: root.visible-height; }
     if item.kind == Kind.bullets: Bullets { items: root.item.options; }
     if item.kind == Kind.copy: ActionButton {
         ghost: false;
@@ -836,6 +977,7 @@ component ItemView inherits VerticalLayout {
 export component ToolView inherits VerticalLayout {
     in property <[SectionData]> sections;
     in property <length> available;
+    in property <length> visible-height;
     spacing: Theme.gap;
     alignment: start;
     for section in root.sections: FlexboxLayout {
@@ -847,6 +989,7 @@ export component ToolView inherits VerticalLayout {
         for item in section.items: ItemView {
             item: item;
             available: parent.column-width;
+            visible-height: root.visible-height;
             min-width: section.layout == Arrangement.flow ? 0px : parent.column-width;
             max-width: parent.column-width;
         }

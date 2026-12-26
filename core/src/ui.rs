@@ -42,6 +42,9 @@ pub enum Kind {
     Table,
     FileDrop,
     Image,
+    /// Page of a document in a frame with its own scrolling. It tells the pixels of
+    /// its width with [`Event::Width`], and clicks "previous" and "next" with the keyboard.
+    Page,
     Progress,
     /// Header that shows or hides the items that follow.
     Details,
@@ -273,6 +276,8 @@ pub struct Item {
     pub icon: &'static str,
     /// From 0 to 1; negative when unknown.
     pub progress: f32,
+    /// Width of a page, where 1 is the one of its frame.
+    pub zoom: f32,
     /// Position of an error, in bytes, and the item that has the text.
     pub offset: Option<usize>,
     pub target: String,
@@ -415,6 +420,8 @@ pub enum Event {
     File(Picked),
     /// For the items that take several files, or a folder.
     Files(Vec<Picked>),
+    /// Pixels of the screen that the item has from side to side.
+    Width(u32),
     /// Cell of a grid edited: row, column and text.
     Cell(usize, usize, String),
     /// Enter pressed in a cell: row and column.
@@ -867,6 +874,12 @@ impl Ui {
     pub fn image(&mut self, extension: &str, bytes: Arc<[u8]>) -> &mut Item {
         let file = Some(Arc::new(File { name: extension.into(), content: Content::Bytes(bytes) }));
         self.add(Item { kind: Kind::Image, id: "image".into(), file, ..Item::default() })
+    }
+
+    /// Without an image yet, it shows the message of the item. Another `revision` goes to its start.
+    pub fn page(&mut self, id: &str, label: &str, png: Option<Arc<[u8]>>, zoom: f32, revision: u32) -> &mut Item {
+        let file = png.map(|bytes| Arc::new(File { name: "png".into(), content: Content::Bytes(bytes) }));
+        self.add(Item { kind: Kind::Page, id: id.into(), label: label.into(), file, zoom, revision, ..Item::default() })
     }
 }
 

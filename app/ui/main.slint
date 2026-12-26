@@ -195,6 +195,18 @@ export component MainWindow inherits Window {
                         content-height: max(self.height, content.preferred-height);
                         property <int> serial: Shell.page-serial;
                         changed serial => { self.content-y = 0px; }
+                        property <length> scrolled: App.scrolled;
+                        property <length> followed;
+                        changed scrolled => {
+                            self.content-y = min(0px, max(self.content-y + self.scrolled - self.followed, self.height - self.content-height));
+                            self.followed = self.scrolled;
+                        }
+                        property <int> bring-serial: App.bring-serial;
+                        changed bring-serial => {
+                            if (App.brought < self.absolute-position.y) {
+                                self.content-y = min(0px, self.content-y + self.absolute-position.y - App.brought);
+                            }
+                        }
                         // What got shorter must not stay out of sight above.
                         changed content-height => { self.content-y = max(self.content-y, min(0px, self.height - self.content-height)); }
                         content := VerticalLayout {
@@ -205,7 +217,7 @@ export component MainWindow inherits Window {
                             if Shell.route == "": Home { available: root.page-width; }
                             if Shell.route == "about": About { }
                             if Shell.route == "settings": SettingsPage { available: root.page-width; }
-                            if Shell.route != "" && Shell.route != "about" && Shell.route != "settings": ToolView { available: root.page-width; sections: Shell.sections; }
+                            if Shell.route != "" && Shell.route != "about" && Shell.route != "settings": ToolView { available: root.page-width; visible-height: root.height - root.top - root.bottom - bar.preferred-height; sections: Shell.sections; }
                         }
                     }
                     ScrollThumb {

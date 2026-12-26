@@ -1,11 +1,11 @@
 # Tools Slint
 
-Caja de herramientas para programador, nativa, para Linux, Windows y Android. Tiene 55
-herramientas: las 34 de [la versión en Tauri](../tools-tauri), 9 para archivos, PDF e imágenes, 8 de red y 4 más para video, audio y el texto de una imagen, con mucha menos memoria.
+Caja de herramientas para programador, nativa, para Linux, Windows y Android.
+Tiene casi todas las herramientas de la versión en Tauri y otras para archivos, PDF, imágenes, red, video y audio, con mucha menos memoria.
 Funciona sin conexión salvo para descargar videos y las herramientas de red, que se conectan solo cuando lo pides. No guarda
 lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los equipos que enciendes, hasta que los olvides.
 
-- **Datos:** JSON Pretty; conversión entre JSON, YAML, TOML, XML y CSV; tipos a partir de un JSON; JSONPath; validador de YAML; formato de SQL, XML y HTML.
+- **Datos:** JSON Pretty; conversión entre JSON, YAML, TOML, XML y CSV; JSONPath; validador de YAML; formato de XML y HTML.
 - **Texto:** comparador, mayúsculas y estilos, ordenar líneas, slug, y vista previa y tablas de Markdown.
 - **Codificación:** Base64, URL, escape para JSON, SQL y shell, texto/hex/binario, entidades HTML, escapes Unicode, y Base32 y Base58.
 - **Archivos:** unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); y cambiar el nombre de muchos archivos (solo en Linux y Windows).
@@ -15,11 +15,11 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **DevOps:** Secrets de Kubernetes, `.env` y ConfigMap, `docker run` a Compose y chmod.
 - **Conversores y tiempo:** bases numéricas, tamaños en bytes, reloj mundial, cronómetro y temporizador.
 
-Está hecha con Rust y [Slint](https://slint.dev). El diseño y las mediciones están en [PLAN.md](PLAN.md).
+Está hecha con Rust y [Slint](https://slint.dev). La arquitectura y los límites están en [PLAN.md](PLAN.md), y las decisiones y mediciones en [docs](docs).
 
 ## Desarrollo
 
-Hace falta Rust estable 1.99 o posterior. En Debian o Ubuntu, además:
+Hace falta [rustup](https://rustup.rs), que instala solo la versión de Rust de `rust-toolchain.toml`. En Debian o Ubuntu, además:
 
 ```sh
 sudo apt install build-essential cmake pkg-config libfontconfig-dev
@@ -48,7 +48,12 @@ La interfaz se prueba con los scripts de [scripts/ui-tests](scripts/ui-tests/REA
 - **Android** necesita Android Studio o un JDK 17 a 21, el SDK con `platforms;android-37.0`, `build-tools` y `ndk;30.0.16248370`, y el target `aarch64-linux-android`. `scripts/android-env.sh` define las variables. El APK sale firmado con la clave de depuración: sirve para instalarlo a mano, no para una tienda. Para el emulador, usa `x86_64` en lugar de `arm64`.
 - Los tres guardan `target/LICENCIAS.txt` dentro del paquete y se detienen si una biblioteca tiene una licencia que no se puede usar aquí.
 
-`.github/workflows/slint.yml` hace lo mismo al subir un tag `slint-v*` o al lanzarlo a mano.
+`.github/workflows/slint.yml` hace lo mismo al subir un tag `slint-v*` o al lanzarlo a mano. En cada push a `main` y en cada pull request,
+`.github/workflows/ci.yml` pasa las pruebas, clippy y la prueba `smoke` de la interfaz en Linux.
+
+## Tareas
+
+Las tareas son los [issues](https://github.com/confiape/tools/issues). [AGENTS.md](AGENTS.md) explica cómo tomar una y entregarla, para personas y agentes.
 
 ## Agregar una herramienta
 
@@ -102,7 +107,7 @@ de seis cifras, que se escribe en el otro, y después acepta o rechaza viendo qu
 
 - Nada escucha en la red hasta pulsar «Recibir», y deja de hacerlo al terminar o al salir de la herramienta. Usa TCP 48650, u otro puerto si está ocupado.
 - Se encuentran por mDNS. Si la red no lo deja pasar, se escribe la dirección que muestra el que recibe.
-- Va cifrado con TLS 1.3, y el código prueba que al otro lado está el aparato correcto (SPAKE2). El código sirve una vez y a los tres errores se deja de recibir. El detalle está en [PLAN.md](PLAN.md).
+- Va cifrado con TLS 1.3, y el código prueba que al otro lado está el aparato correcto (SPAKE2). El código sirve una vez y a los tres errores se deja de recibir. El detalle está en [docs/decisiones/enviar.md](docs/decisiones/enviar.md).
 - Los archivos van a Descargas, con un nombre seguro y sin reemplazar ninguno. Hasta 1000 cada vez, de cualquier tamaño que quepa. Si algo falla o se cancela, no queda nada a medias, y no se puede reanudar.
 - En Android, un servicio en primer plano mantiene el envío con la app en segundo plano, y una notificación avisa al terminar: al pulsarla se abre el archivo, o la app si son varios. Desde Android 17 el sistema pide permiso para usar la red local.
 

@@ -333,7 +333,7 @@ fn speed((before, old): (Duration, Traffic), (now, new): (Duration, Traffic)) ->
     let seconds = now.checked_sub(before)?.as_secs_f64();
     // An interface that goes away takes its count with it.
     let (down, up) = (new.down.checked_sub(old.down)?, new.up.checked_sub(old.up)?);
-    (seconds > 0.0).then(|| Traffic { down: (down as f64 / seconds) as u64, up: (up as f64 / seconds) as u64 })
+    (seconds > 0.0).then_some(Traffic { down: (down as f64 / seconds) as u64, up: (up as f64 / seconds) as u64 })
 }
 
 #[cfg(test)]

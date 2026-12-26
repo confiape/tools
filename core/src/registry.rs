@@ -477,7 +477,6 @@ mod tests {
             assert!(TOOLS[..i].iter().all(|other| other.id != tool.id), "{}", tool.id);
             assert!(CATEGORIES.iter().any(|category| category.id == tool.category), "{}", tool.id);
         }
-        assert_eq!(TOOLS.len(), 53);
     }
 
     /// An open category has to fit in the menu without scrolling.

@@ -157,7 +157,7 @@ fn inspect(input: &Input, job: &Job) -> Result<Info> {
                 let (width, height) = if turns % 2 == 1 { (track.meta.height, track.meta.width) } else { (track.meta.width, track.meta.height) };
                 let own = track.samples.iter().map(|sample| i64::from(sample.dur)).sum();
                 let length = seconds(track, own);
-                info.video = Some(Video { codec, width, height, rate: (length > 0.0).then(|| track.samples.len() as f64 / length) });
+                info.video = Some(Video { codec, width, height, rate: (length > 0.0).then_some(track.samples.len() as f64 / length) });
             }
             TrackKind::Audio if info.audio.is_none() => {
                 info.copy = cut::sound_extension(contents.family, track).map(str::to_owned);

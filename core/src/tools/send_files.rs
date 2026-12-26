@@ -35,7 +35,9 @@ pub fn show(ui: &mut Ui) {
     let mut state: State = ui.state();
     let is_sending = state.sending.as_ref().is_some_and(|task| !task.is_done());
     let is_receiving = state.receiving.as_ref().is_some_and(|task| !task.is_done());
-    if !is_sending && !is_receiving {
+    // Above the result of sending, it would push it out of a small screen.
+    let has_tried = state.sending.is_some() || state.error.is_some() || ui.clicked("send") || ui.clicked("code:enter");
+    if !is_sending && !is_receiving && (!has_tried || ui.choice("mode") == 1) {
         check_can_save(ui, "Aquí se pueden recibir textos, pero no archivos. Enviar funciona igual.");
     }
     // Changing sides would stop what is going on.
@@ -276,7 +278,7 @@ fn show_start(ui: &mut Ui, label: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::file_panel::tests::{Phone, screen};
+    use crate::tools::file_panel::tests::{Phone, screen, settle};
     use crate::ui::Driver;
 
     #[test]
@@ -297,6 +299,21 @@ mod tests {
             // A text can still come.
             assert!(!tool.view.find("receive").unwrap().disabled);
         }
+    }
+
+    #[test]
+    fn the_result_of_sending_replaces_the_warning() {
+        let mut tool = Driver::with(std::sync::Arc::new(Phone { can_save: false }), show);
+        tool.choose("content", 1).type_in("text", "hola").type_in("target", "127.0.0.1:1").type_in("code", "12 34");
+        assert!(screen(&tool).contains("Android 10"));
+        // What is wrong with the form, and then what happened.
+        tool.click("send");
+        assert!(tool.error().unwrap().contains("6 números") && !screen(&tool).contains("Android 10"));
+        tool.type_in("code", "123 456").click("send");
+        settle(&mut tool);
+        assert!(tool.error().is_some() && !screen(&tool).contains("Android 10"));
+        tool.choose("mode", 1);
+        assert!(screen(&tool).contains("Android 10"));
     }
 
     #[test]

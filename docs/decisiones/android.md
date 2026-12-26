@@ -13,5 +13,6 @@
   `Output::update` y el freno está en `Output::start`, así que una herramienta de archivos nueva los tiene sin hacer nada. No se ocultan
   esas herramientas: ver los metadatos o el contenido de un comprimido, enviar y recibir un texto sí funcionan. «Descargar video» tampoco
   busca, porque la búsqueda tarda y solo sirve para descargar. Al recibir archivos, se rechazan antes de preguntar y el otro dispositivo lo sabe.
+  Ahí el aviso desaparece al enviar: en una pantalla de 1920 px de alto dejaba fuera de la vista el «Enviado» o el error.
   Se descartaron pedir el permiso de almacenamiento, que solo serviría para esas versiones, y elegir el lugar con el selector del sistema:
   es un archivo cada vez, y muchos resultados son varios. Cualquiera de las dos se puede agregar después.

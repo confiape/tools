@@ -16,6 +16,8 @@ use crate::ui::{Mini, MiniLine, MiniPart, MiniWindow, Theme, ThemeChoice};
 const REFRESH: Duration = Duration::from_secs(2);
 /// While an answer is about to come.
 const SOON: Duration = Duration::from_millis(300);
+/// The one of `MiniWindow`.
+const WIDTH: f32 = 246.0;
 /// The size of the screens and of the letters.
 const SURROUNDINGS: Duration = Duration::from_secs(60);
 
@@ -118,11 +120,12 @@ impl App {
         let Some(small) = &mut self.desktop.mini else { return };
         // Close enough to its size, so that it does not jump once it is there.
         let scale = small.window.window().scale_factor();
-        small.put((246.0 * scale) as i32, (small.window.get_tall() * scale) as i32);
+        small.put((WIDTH * scale) as i32, (small.window.get_tall() * scale) as i32);
         if let Err(error) = small.window.show() {
             eprintln!("tools-slint: {error}");
         }
-        platform::prepare_mini(small.window.window());
+        let weak = small.window.as_weak();
+        platform::prepare_mini(small.window.window(), move || weak.upgrade().map(|window| (WIDTH, window.get_tall())));
         self.settle_mini();
         self.refresh_mini();
     }
@@ -195,10 +198,18 @@ impl App {
                 let Some(small) = &mut app.desktop.mini else { return };
                 let area = small.area();
                 let is_other = small.known.is_none_or(|known| (known.width, known.height) != (area.width, area.height));
-                if is_other && area.width > 0 {
-                    small.put(area.width, area.height);
-                    small.known = Some(small.area());
+                if !is_other || area.width == 0 {
+                    return;
                 }
+                // On a screen with another scale it changes its size because the user took it there.
+                if let Some(place) = small.known.and_then(|_| small.place.moved(area, &platform::screens())) {
+                    small.place = place;
+                    small.known = Some(area);
+                    app.services.set_setting("mini-place", &place.text());
+                    return;
+                }
+                small.put(area.width, area.height);
+                small.known = Some(small.area());
             });
         });
     }

@@ -8,6 +8,7 @@
 # Ends with 1 if something failed.
 param([Parameter(Mandatory)] [string] $Clip, [Parameter(Mandatory)] [string] $Image, [string] $Program, [string] $Shots, [string] $Out)
 . "$PSScriptRoot\driver.ps1"
+$NoConsole = $true
 Add-Type @'
 using System; using System.ComponentModel; using System.Runtime.InteropServices; using System.Text;
 public class Rights {
@@ -26,15 +27,10 @@ public class Rights {
   [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessAsUser(IntPtr token, string program, StringBuilder line, IntPtr a, IntPtr b, bool inherit, uint flags, IntPtr environment, string folder, ref Startup startup, out Started started);
   [DllImport("user32")] public static extern bool MoveWindow(IntPtr h, int x, int y, int width, int height, bool paint);
   [DllImport("user32")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-  [DllImport("user32")] static extern bool IsWindow(IntPtr h);
-  [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, int[] r);
-  [DllImport("user32")] static extern bool GetCursorPos(int[] r);
-  [DllImport("user32")] static extern IntPtr WindowFromPoint(long p);
-  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder t, int n);
-  [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr h, out int p);
-  public static string About(IntPtr h) { var r = new int[4]; GetWindowRect(h, r); var t = new StringBuilder(99); GetClassName(h, t, 99); int p; GetWindowThreadProcessId(h, out p); return h + " " + t + " process " + p + " exists " + IsWindow(h) + " visible " + IsWindowVisible(h) + " at " + string.Join(",", r); }
-  public static string UnderMouse() { var r = new int[2]; GetCursorPos(r); return About(WindowFromPoint(((long) r[1] << 32) | (uint) r[0])); }
+  [DllImport("user32")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int width, int height, uint flags);
+  [DllImport("user32")] static extern IntPtr WindowFromPoint(long point);
+  // Puts a window over all the others, and tells whether it is what the mouse would press there.
+  public static bool Raise(IntPtr h, int x, int y) { SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x13); return WindowFromPoint(((long) y << 32) | (uint) x) == h; }
   static void Need(bool done) { if (!done) throw new Win32Exception(); }
   // Without the group of administrators, and with the integrity that the programs of a user have.
   public static int StartWithout(string line) {
@@ -109,11 +105,12 @@ function Start-Drag([string[]] $Files) {
   $script:Source = [powershell]::Create(); $Source.Runspace = $space
   $Source.AddScript($sourceBody).AddArgument($Files).AddArgument($corner).AddArgument($Shared) | Out-Null
   $script:Running = $Source.BeginInvoke()
-  if (!(Soon { $Shared.State -eq 'ready' } 15)) { throw "no window to drag from: $($Source.Streams.Error)" }
+  if (!(Soon { $Shared.State -eq 'ready' } 15)) { throw "no window to drag from: $($Source.Streams.Error.ReadAll())" }
   $cursor::Position = $corner
+  if (!(Soon { [Rights]::Raise($Shared.Window, $corner.X, $corner.Y) } 5)) { throw 'another window covers the one that has the files' }
   Start-Sleep -Milliseconds 200
   [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
-  if (!(Soon { $Shared.State -eq 'dragging' } 5)) { throw "the mouse does not start the drag: state '$($Shared.State)', closed $($Running.IsCompleted), mouse at $($cursor::Position), $($Source.Streams.Error.ReadAll()); $([Rights]::About($Shared.Window)); under the mouse: $([Rights]::UnderMouse())" }
+  if (!(Soon { $Shared.State -eq 'dragging' } 5)) { throw 'the mouse does not start the drag' }
 }
 function Move-Mouse([Drawing.Point] $To) {
   $from = $cursor::Position

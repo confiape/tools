@@ -16,6 +16,7 @@ use crate::files::work::{Origin, Source, State as WorkState, Target, Work};
 use crate::files::{Task, media as local};
 use crate::js;
 use crate::media::{self, Backend, ErrorCode, Format, Job, Jobs, ListLink, MediaError, MediaInfo, Progress, Quality, Saver, Stage, Telluride};
+use crate::tools::file_panel::check_can_save;
 use crate::tools::video_list::{self, List};
 use crate::tools::saved::Opener;
 use crate::ui::{Event, Ui};
@@ -428,7 +429,10 @@ pub fn show(ui: &mut Ui) {
         ui.set_text("url", &text);
     }
     let is_pasted = matches!(ui.event_of("url"), Some(Event::Replace(text)) if !js::is_blank(text));
-    if is_pasted || ui.clicked("url:enter") || ui.clicked("search") {
+    let can_save = check_can_save(ui, "Aquí no se pueden descargar videos.");
+    if !can_save {
+        // Not even the search, which can be long and is only for the download.
+    } else if is_pasted || ui.clicked("url:enter") || ui.clicked("search") {
         search(&env);
     } else if ui.clicked("cancel") {
         cancel();
@@ -445,11 +449,11 @@ pub fn show(ui: &mut Ui) {
     let is_busy = session.is_busy();
     ui.query("url", "Enlace del video o de la lista")
         .placeholder("https://www.youtube.com/watch?v=…")
-        .disabled(is_busy)
+        .disabled(is_busy || !can_save)
         .invalid(session.error.as_ref().is_some_and(|error| error.code == ErrorCode::InvalidUrl));
     ui.flow(|ui| {
-        ui.paste_button("url", "Pegar y buscar").disabled(is_busy);
-        ui.button("search", "Buscar", "search").disabled(is_busy || js::is_blank(&session.text));
+        ui.paste_button("url", "Pegar y buscar").disabled(is_busy || !can_save);
+        ui.button("search", "Buscar", "search").disabled(is_busy || !can_save || js::is_blank(&session.text));
     });
     if waiting.is_some() {
         ui.note(if is_busy { "Hay otro enlace esperando a que termine este video." } else { "Hay otro enlace esperando." });
@@ -548,6 +552,7 @@ pub fn show(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::file_panel::tests::{Phone, screen};
     use crate::ui::Driver;
 
     #[test]
@@ -630,5 +635,14 @@ mod tests {
         assert_eq!(tool.view.find("videos").unwrap().rows.len(), 2);
         tool.type_in("url", "otra cosa");
         assert!(tool.view.find("videos").is_none());
+
+        // Before Android 10, it says so at first and looks for nothing.
+        let mut tool = Driver::with(Arc::new(Phone { can_save: true }), show);
+        assert!(!screen(&tool).contains("Android 10") && !tool.view.find("search").unwrap().disabled);
+        tool = Driver::with(Arc::new(Phone { can_save: false }), show);
+        assert!(screen(&tool).contains("Android 10") && tool.view.find("url").unwrap().disabled);
+        assert!(tool.view.find("search").unwrap().disabled);
+        tool.send("url", Event::Replace("sin enlace".into())).click("search");
+        assert!(tool.error().is_none() && !session().is_busy());
     }
 }

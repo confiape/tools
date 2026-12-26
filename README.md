@@ -108,7 +108,7 @@ La lógica está en `core/src/files/`, y la parte común de sus pantallas en `co
 - El trabajo lo hace otro proceso del mismo programa (`tools-slint --worker`), que termina con cada tarea. Un archivo dañado puede tumbar ese proceso, no la ventana, y su memoria se libera al acabar.
 - Nunca se reemplaza ni se borra un archivo. Los resultados se escriben en una carpeta oculta `.tools-slint-…` del destino y se mueven al terminar con un nombre libre. Solo «Renombrar archivos» cambia los originales, después de confirmar, y se puede deshacer.
 - Al terminar se puede abrir el resultado o su carpeta y, si son varios, cada archivo pulsando su fila. En Android, también compartirlo o verlo en Descargas. Siempre hay que pulsar: nada se abre solo. Los programas y scripts no se abren desde aquí, solo se muestra su carpeta. Es la misma pieza para todas las herramientas, `core/src/tools/saved.rs`.
-- En Android los archivos se leen sin copiarlos ni pedir permisos, y los resultados van a Descargas (Android 10 o posterior; antes, las herramientas de archivos no pueden guardarlos y lo dicen). Si la app pasa a segundo plano, el sistema puede pausar el trabajo.
+- En Android los archivos se leen sin copiarlos ni pedir permisos, y los resultados van a Descargas (Android 10 o posterior; antes, las herramientas de archivos no pueden guardarlos: lo dicen al abrirse y no empiezan el trabajo). Si la app pasa a segundo plano, el sistema puede pausar el trabajo.
 
 ## Video, audio y texto de imágenes
 
@@ -127,7 +127,7 @@ de seis cifras, que se escribe en el otro, y después acepta o rechaza viendo qu
 - Nada escucha en la red hasta pulsar «Recibir», y deja de hacerlo al terminar o al salir de la herramienta. Usa TCP 48650, u otro puerto si está ocupado.
 - Se encuentran por mDNS. Si la red no lo deja pasar, se escribe la dirección que muestra el que recibe.
 - Va cifrado con TLS 1.3, y el código prueba que al otro lado está el aparato correcto (SPAKE2). El código sirve una vez y a los tres errores se deja de recibir. El detalle está en [docs/decisiones/enviar.md](docs/decisiones/enviar.md).
-- Los archivos van a Descargas, con un nombre seguro y sin reemplazar ninguno. Hasta 1000 cada vez, de cualquier tamaño que quepa. Si algo falla o se cancela, no queda nada a medias, y no se puede reanudar.
+- Los archivos van a Descargas, con un nombre seguro y sin reemplazar ninguno. Hasta 1000 cada vez, de cualquier tamaño que quepa. Si algo falla o se cancela, no queda nada a medias, y no se puede reanudar. Antes de Android 10 solo se reciben textos.
 - En Android, un servicio en primer plano mantiene el envío con la app en segundo plano, y una notificación avisa al terminar: al pulsarla se abre el archivo, o la app si son varios. Desde Android 17 el sistema pide permiso para usar la red local.
 
 ## Descargar video
@@ -139,7 +139,7 @@ de la app: no se instala `yt-dlp` ni `ffmpeg`. Solo la usa `core/src/media/engin
 - **Listas**: un enlace de una lista o de un canal muestra hasta 200 videos para elegir. Se descargan de uno en uno en una carpeta de Descargas con el nombre de la lista. Los que fallan se saltan, y se detiene si el sitio pide esperar.
 - **Sitios probados** (2026-12-24, 2 a 4 videos públicos de cada uno): funcionan YouTube, Instagram, X, Facebook, TikTok y los clips de Twitch. En TikTok, los videos que el sitio no muestra en este país no se pueden descargar. **Vimeo no**: rechaza a otros programas casi todos sus videos, y los demás suelen tener DRM. La app lo dice, y no anuncia ese sitio.
 - No inicia sesión, no usa cookies del usuario y no abre videos privados, con DRM ni con restricción de edad.
-- En Android, un servicio en primer plano mantiene la descarga mientras la app está en segundo plano. Guardar en Descargas necesita Android 10 o posterior.
+- En Android, un servicio en primer plano mantiene la descarga mientras la app está en segundo plano. Guardar en Descargas necesita Android 10 o posterior: antes, la herramienta lo dice y no busca ni descarga.
 
 ### Actualizar el motor de descargas
 

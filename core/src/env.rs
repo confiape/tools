@@ -68,6 +68,11 @@ pub trait Env: Send + Sync {
     fn save_download(&self, _file: &Path, _name: &str, _folder: Option<&str>) -> Result<SavedFile, MediaError> {
         Err(MediaError::new(ErrorCode::CannotSave))
     }
+    /// Whether [`Env::save_download`] and [`Env::publish`] can work here. Before
+    /// Android 10 they cannot, so a tool has to say it before any work.
+    fn can_save(&self) -> bool {
+        true
+    }
     /// Lets the application work in the background while a video downloads.
     fn set_downloading(&self, _active: bool) {}
     /// Lets the application work in the background while it sends or receives.

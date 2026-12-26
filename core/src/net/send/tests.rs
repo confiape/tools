@@ -24,6 +24,7 @@ use transmit::{Content, Phase as Out, Request};
 struct Place {
     root: PathBuf,
     awake: AtomicI32,
+    can_save: bool,
 }
 
 impl Env for Place {
@@ -35,6 +36,10 @@ impl Env for Place {
 
     fn cache_folder(&self) -> Option<PathBuf> {
         Some(self.root.join("cache"))
+    }
+
+    fn can_save(&self) -> bool {
+        self.can_save
     }
 
     fn save_download(&self, file: &Path, name: &str, _: Option<&str>) -> Result<SavedFile, MediaError> {
@@ -81,10 +86,14 @@ fn names(folder: &Path) -> Vec<String> {
 
 impl Bench {
     fn new(name: &str) -> Self {
+        Self::with(name, true)
+    }
+
+    fn with(name: &str, can_save: bool) -> Self {
         let root = std::env::temp_dir().join(format!("tools-core-send-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
-        let place = Arc::new(Place { root, awake: AtomicI32::new(0) });
+        let place = Arc::new(Place { root, awake: AtomicI32::new(0), can_save });
         let env: Arc<dyn Env> = place.clone();
         let receiver = receive::start(&env, Options { name: "Receptor".into(), port: 0, announce: false });
         wait("it listens", || receiver.look(|state| matches!(state.phase, In::Waiting { .. })));
@@ -191,6 +200,23 @@ fn sends_a_text() {
     bench.decide(true);
     assert_eq!(end(&sender), Out::Done);
     assert_eq!(bench.end().text, Some(text));
+}
+
+#[test]
+fn takes_only_texts_where_nothing_can_be_saved() {
+    let bench = Bench::with("no-files", false);
+    let sender = bench.send(Content::Files(vec![bench.source("a.txt", b"hola")]));
+    // Nobody is asked.
+    assert_eq!(end(&sender), failed("El otro dispositivo no pudo guardar el archivo"));
+    assert!(matches!(bench.end().phase, In::Failed(text) if text.contains("«Emisor»") && text.contains("Android 10")));
+    assert!(bench.saved().is_empty());
+
+    let bench = Bench::with("only-text", false);
+    let sender = bench.send(Content::Text("hola".into()));
+    bench.offer();
+    bench.decide(true);
+    assert_eq!(end(&sender), Out::Done);
+    assert_eq!(bench.end().text.as_deref(), Some("hola"));
 }
 
 #[test]

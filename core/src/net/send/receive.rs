@@ -169,6 +169,11 @@ fn converse(env: &dyn Env, channel: &mut Channel, handle: &Handle<State>) -> Res
     };
     channel.set_limit(channel::CHUNK);
     let offer = offer.ok_or_else(|| Failure::Ours(Reason::Broken, "El otro dispositivo tiene otra versión de Tools. Actualiza los dos".into()))?;
+    // A text is only shown. Before the question, so that the other one does not wait for nothing.
+    if offer.text.is_none() && !env.can_save() {
+        let text = format!("«{}» quería enviarte archivos, y para guardarlos hace falta Android 10 o posterior. Aquí solo se pueden recibir textos", offer.from);
+        return Err(Failure::Ours(Reason::CannotSave, text));
+    }
     handle.update(|state| {
         state.from = offer.from.clone();
         state.phase = Phase::Offered(offer.clone());

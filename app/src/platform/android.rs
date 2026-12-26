@@ -313,8 +313,9 @@ pub fn save_file(file: Arc<File>, deliver: impl FnOnce(Saved) + Send + 'static) 
     }
 }
 
-fn saves_to_downloads() -> bool {
-    call(|env, activity| env.call_method(activity, jni_str!("savesToDownloads"), jni_sig!("()Z"), &[])?.z()).unwrap_or_default()
+/// From Android 10. If it cannot be known, trying it will tell.
+pub fn saves_to_downloads() -> bool {
+    call(|env, activity| env.call_method(activity, jni_str!("savesToDownloads"), jni_sig!("()Z"), &[])?.z()).unwrap_or(true)
 }
 
 pub fn open_url(url: &str) {

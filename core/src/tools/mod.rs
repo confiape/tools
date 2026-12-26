@@ -10,6 +10,7 @@ pub mod cidr;
 pub mod csv_json;
 pub mod curl_code;
 pub mod data_convert;
+pub mod disk_usage;
 pub mod dns_lookup;
 pub mod docker_compose;
 pub mod env_convert;

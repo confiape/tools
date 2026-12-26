@@ -8,7 +8,7 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **Datos:** JSON Pretty; conversión entre JSON, YAML, TOML, XML y CSV; JSONPath; validador de YAML; formato de XML y HTML.
 - **Texto:** comparador, mayúsculas y estilos, ordenar líneas, slug, y vista previa y tablas de Markdown.
 - **Codificación:** Base64, URL, escape para JSON, SQL y shell, texto/hex/binario, entidades HTML, escapes Unicode, y Base32 y Base58.
-- **Archivos:** ver un PDF; unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); y cambiar el nombre de muchos archivos (solo en Linux y Windows).
+- **Archivos:** ver un PDF; unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); cambiar el nombre de muchos archivos, y ver qué ocupa el espacio de una carpeta y enviarlo a la papelera (estas dos, solo en Linux y Windows).
 - **Imágenes y video:** comprimir, cambiar de tamaño y convertir (JPEG, PNG, WebP; lee también GIF, BMP, TIFF, ICO y SVG, y HEIC en Android), ver o quitar los metadatos sin tocar los píxeles, leer el texto de una imagen, y descargar un video público o una lista de YouTube y otros sitios, o solo su audio. De tus videos: hacer un GIF, recortarlos y sacar su audio en MP3 o M4A.
 - **Web:** códigos HTTP, cURL a código y User-Agent.
 - **Red:** enviar archivos y texto entre el PC y el teléfono, IP local y pública, dispositivos de la red, cliente HTTP, consulta DNS, ping y traceroute (este solo en Linux y Windows), probar puertos, encender un equipo (Wake-on-LAN) y calculadora IP/CIDR.
@@ -106,7 +106,7 @@ agrégala ahí con su prueba.
 La lógica está en `core/src/files/`, y la parte común de sus pantallas en `core/src/tools/file_panel.rs`.
 
 - El trabajo lo hace otro proceso del mismo programa (`tools-slint --worker`), que termina con cada tarea. Un archivo dañado puede tumbar ese proceso, no la ventana, y su memoria se libera al acabar.
-- Nunca se reemplaza ni se borra un archivo. Los resultados se escriben en una carpeta oculta `.tools-slint-…` del destino y se mueven al terminar con un nombre libre. Solo «Renombrar archivos» cambia los originales, después de confirmar, y se puede deshacer.
+- Nunca se reemplaza ni se borra un archivo. Los resultados se escriben en una carpeta oculta `.tools-slint-…` del destino y se mueven al terminar con un nombre libre. Solo dos herramientas tocan los originales, siempre después de confirmar: «Renombrar archivos», que se puede deshacer, y «Espacio en disco», que los envía a la papelera del sistema y nunca los borra.
 - Al terminar se puede abrir el resultado o su carpeta y, si son varios, cada archivo pulsando su fila. En Android, también compartirlo o verlo en Descargas. Siempre hay que pulsar: nada se abre solo. Los programas y scripts no se abren desde aquí, solo se muestra su carpeta. Es la misma pieza para todas las herramientas, `core/src/tools/saved.rs`.
 - En Android los archivos se leen sin copiarlos ni pedir permisos, y los resultados van a Descargas (Android 10 o posterior; antes, las herramientas de archivos no pueden guardarlos y lo dicen). Si la app pasa a segundo plano, el sistema puede pausar el trabajo.
 

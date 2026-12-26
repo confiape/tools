@@ -96,6 +96,8 @@ pub struct Cell {
     pub button: String,
     /// Check box instead of a button.
     pub check: Option<bool>,
+    /// Bar under the text, from 0 to 1.
+    pub bar: Option<f32>,
 }
 
 impl Cell {
@@ -850,6 +852,11 @@ impl Ui {
     /// Place for files, which come as [`Event::Files`].
     pub fn files_drop(&mut self, id: &str, label: &str, extensions: &'static [&'static str], several: bool) {
         self.add(Item { kind: Kind::FileDrop, id: id.into(), label: label.into(), pick: Pick::Files { extensions, several }, ..Item::default() });
+    }
+
+    /// Place for a folder, which comes as [`Event::Files`].
+    pub fn folder_drop(&mut self, id: &str, label: &str) {
+        self.add(Item { kind: Kind::FileDrop, id: id.into(), label: label.into(), pick: Pick::Folder, ..Item::default() });
     }
 
     /// Button that asks for a folder, which comes as [`Event::Files`].

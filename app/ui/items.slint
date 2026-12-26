@@ -213,6 +213,16 @@ component CellView inherits HorizontalLayout {
         }
         if root.cell.note != "": Label { text: root.cell.note; color: root.cell.extra != "" ? Theme.text : Theme.muted; }
         if root.cell.extra != "": Label { text: root.cell.extra; color: Theme.muted; }
+        // The text already tells the amount.
+        if root.cell.bar >= 0: VerticalLayout {
+            padding-top: 4px;
+            Rectangle {
+                height: 6px;
+                border-radius: 3px;
+                background: Theme.sunken;
+                Rectangle { x: 0px; width: parent.width * min(1, root.cell.bar); border-radius: 3px; background: Theme.accent; }
+            }
+        }
     }
     if cell.has-check: Check {
         description: root.cell.text;

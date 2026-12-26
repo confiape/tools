@@ -7,9 +7,6 @@ name: transfer
 # - and by hand, for any branch.
 # It must not be a required check: with paths, the pull requests that do not run it would wait forever.
 on:
-  push: # TEMPORARY
-    paths: [scripts/**, .github/workflows/transfer.yml]
-    branches: [issue-8]
   pull_request:
     paths:
       - .github/workflows/transfer.yml
@@ -20,9 +17,11 @@ on:
       - core/src/tools/net_panel.rs
       - core/src/tools/send_files.rs
       - scripts/android*.sh
-      - scripts/ui-tests/*
+      - scripts/ui-tests/relay.py
+      - scripts/ui-tests/transfer.*
       - scripts/ui-tests/android/driver.py
       - scripts/ui-tests/android/emulator.sh
+      - scripts/ui-tests/linux/clipboard.py
       - scripts/ui-tests/linux/driver.py
       - scripts/ui-tests/linux/drag.py
       - scripts/ui-tests/linux/fakes.py

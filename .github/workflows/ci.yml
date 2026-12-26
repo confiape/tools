@@ -20,7 +20,7 @@ jobs:
   # Tells which of the others are needed.
   changes:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 1
     outputs:
       test: ${{ steps.changes.outputs.test }}
       clippy: ${{ steps.changes.outputs.clippy }}
@@ -30,7 +30,7 @@ jobs:
         with:
           # The merge of the pull request and its two parents.
           fetch-depth: 2
-      - run: exit 1
+      - run: sleep 100
       - id: changes
         run: scripts/ci-changes.py
 

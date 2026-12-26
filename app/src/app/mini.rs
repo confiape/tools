@@ -16,6 +16,8 @@ use crate::ui::{Mini, MiniLine, MiniPart, MiniWindow, Theme, ThemeChoice};
 const REFRESH: Duration = Duration::from_secs(2);
 /// While an answer is about to come.
 const SOON: Duration = Duration::from_millis(300);
+/// What the desktop takes to put the window where it was told.
+const PLACED: Duration = Duration::from_millis(500);
 /// The size of the screens and of the letters.
 const SURROUNDINGS: Duration = Duration::from_secs(60);
 
@@ -32,6 +34,7 @@ pub struct Small {
     known: Option<Area>,
     refresh: Timer,
     settle: Timer,
+    check: Timer,
     feedback: Timer,
 }
 
@@ -50,6 +53,7 @@ impl Small {
     fn put(&mut self, width: i32, height: i32) {
         if let Some((x, y)) = self.place.find(width, height, &platform::screens()) {
             self.window.window().set_position(PhysicalPosition::new(x, y));
+            self.check.start(TimerMode::SingleShot, PLACED, || with(App::check_mini_place));
         }
     }
 
@@ -107,6 +111,7 @@ impl App {
             known: None,
             refresh: Timer::default(),
             settle: Timer::default(),
+            check: Timer::default(),
             feedback: Timer::default(),
         };
         let theme = Theme::get(&small.window);
@@ -203,15 +208,30 @@ impl App {
         });
     }
 
+    /// Some desktops put it where they want, as Sway. That is not a place that the user chose.
+    fn check_mini_place(&mut self) {
+        let Some(small) = &mut self.desktop.mini else { return };
+        let area = small.area();
+        let mut notes = Vec::new();
+        if small.known.is_some_and(|known| is_moved(known, area)) {
+            small.known = Some(area);
+            notes.push("Este escritorio elige su lugar: puedes arrastrarla, pero volverá a donde él la ponga.");
+        }
+        if !platform::keeps_mini_above() {
+            notes.push("Este escritorio no la mantiene encima, así que otras ventanas pueden taparla.");
+        }
+        if !notes.is_empty() {
+            self.options().set_mini_note(notes.join(" ").into());
+        }
+    }
+
     /// Remembers where the user left it.
     pub(super) fn keep_mini_place(&mut self) {
-        let Some(small) = &mut self.desktop.mini else { return };
+        let Some(small) = self.desktop.mini.as_mut().filter(|small| !small.check.running()) else { return };
         let area = small.area();
         let Some(known) = small.known.filter(|known| (known.width, known.height) == (area.width, area.height) && *known != area) else { return };
         small.known = Some(area);
-        // The desktop can move it a little by itself when it appears.
-        let is_moved = (known.x - area.x).abs() + (known.y - area.y).abs() > 2;
-        if let Some(place) = Place::of(area, &platform::screens()).filter(|_| is_moved) {
+        if let Some(place) = Place::of(area, &platform::screens()).filter(|_| is_moved(known, area)) {
             small.place = place;
             self.services.set_setting("mini-place", &place.text());
         }
@@ -277,6 +297,11 @@ impl App {
             });
         });
     }
+}
+
+/// The desktop can move it a little by itself when it appears.
+fn is_moved(known: Area, area: Area) -> bool {
+    (known.x - area.x).abs() + (known.y - area.y).abs() > 2
 }
 
 /// Once the window is done with what the user pressed.

@@ -1,6 +1,6 @@
 //! What X11 lets any program do: take a key for itself and read the clipboard.
 
-use std::os::fd::{AsRawFd, RawFd};
+use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
 
@@ -11,21 +11,13 @@ use x11rb::protocol::xproto::{Atom, AtomEnum, ConnectionExt, CreateWindowAux, Ev
 use x11rb::protocol::{ErrorKind, Event};
 use x11rb::rust_connection::RustConnection;
 
-use super::{SECRET_FORMATS, whole_letters};
+use super::{SECRET_FORMATS, wait};
 use crate::platform::SHORTCUTS;
 use crate::platform::signal::{self, Shortcut, Signal};
 
 const SPACE: u32 = 0x20;
 /// The first letter of a held key comes again and again.
 const REPEAT: Duration = Duration::from_millis(400);
-
-/// Waits until one of them has something to read. False when the time is over.
-fn wait(descriptors: &[RawFd], limit: Option<Instant>) -> bool {
-    let mut polls: Vec<libc::pollfd> = descriptors.iter().map(|&fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 }).collect();
-    let time = limit.map_or(-1, |limit| limit.saturating_duration_since(Instant::now()).as_millis() as i32);
-    // SAFETY: the pointer and the length are of the same list.
-    unsafe { libc::poll(polls.as_mut_ptr(), polls.len() as libc::nfds_t, time) > 0 }
-}
 
 pub fn watch_shortcut(choice: usize, stopped: &Receiver<()>) -> Result<(), String> {
     const LOST: &str = "Se perdió la conexión con el escritorio.";
@@ -80,12 +72,6 @@ pub fn watch_shortcut(choice: usize, stopped: &Receiver<()>) -> Result<(), Strin
             return Ok(());
         }
     }
-}
-
-pub fn peek_clipboard(limit: usize) -> Option<String> {
-    let mut start = read_clipboard(&["UTF8_STRING"], limit + 4, Duration::from_secs(2))?;
-    start.truncate(limit + 4);
-    whole_letters(start)
 }
 
 /// The first of these formats that the clipboard has, up to about `limit` bytes.

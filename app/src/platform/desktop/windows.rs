@@ -499,6 +499,10 @@ pub fn copy_from_mini(_text: &str) -> bool {
     false
 }
 
+pub fn keeps_above() -> bool {
+    true
+}
+
 /// The parts of the screens without the taskbar, the main one first.
 pub fn screens() -> Vec<Area> {
     unsafe extern "system" fn add(monitor: HMONITOR, _: HDC, _: *mut RECT, areas: LPARAM) -> BOOL {

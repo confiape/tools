@@ -9,9 +9,16 @@
   Si la que está abierta no responde en unos segundos, la nueva se abre igual.
 - **Bandeja.** GNOME la quita con la pantalla bloqueada. Al perderla se esperan 10 s, y mientras dure el bloqueo, antes de mostrar
   la ventana. Al iniciar con el sistema se la espera 30 s.
+- **Nombre de la ventana.** Es el del archivo `tools-slint.desktop`: sin él, KDE muestra un icono de Wayland y no hay con qué escribir reglas.
+- **Inicio con el sistema.** Se usa `~/.config/autostart`. Sway y otros hechos con su biblioteca no lo leen, y no se cambia su
+  configuración: la app dice qué añadir.
 - **Oculta**, la ventana se destruye de verdad, así que no dibuja ni guarda su imagen. Los trabajos siguen, y una alarma o
   una petición de envío la muestra.
 - **El atajo global** viene apagado en todos los escritorios: quitarle una combinación de teclas a los demás programas lo decide el usuario.
-- **Portapapeles.** GNOME da el portapapeles a un solo receptor por programa, y ya lo usa la biblioteca de la ventana para pegar:
-  uno propio dejaba sin pegar a toda la app. Por eso en Wayland se mira por el puente de X11, en otra conexión, con límite de 64 KB
-  y de 2 s. Sin ese puente no hay sugerencia. Queda en memoria solo un resumen numérico, para no repetir la que se descartó.
+  En Wayland lo da el portal, y donde no existe (Sway) la app dice cómo poner uno en el escritorio. KDE avisa del atajo sin dar permiso
+  para tomar el teclado, y solo se lo da a una ventana nueva: si la de Tools está detrás de otra, se cierra y se abre con lo que tenía.
+- **Portapapeles.** En Wayland se mira con el protocolo de los gestores de portapapeles (`ext-data-control`, o el `wlr-data-control`
+  anterior), en otra conexión, con límite de 64 KB y de 2 s. Lo tienen KDE y Sway, que solo lo comparten con los programas de X11 cuando
+  uno de ellos tiene el teclado. GNOME no lo tiene, y da el portapapeles a un solo receptor por programa, que ya usa la biblioteca de
+  la ventana para pegar: uno propio dejaba sin pegar a toda la app. Ahí se mira por el puente de X11. Sin ninguno de los dos no hay
+  sugerencia. Queda en memoria solo un resumen numérico, para no repetir la que se descartó.

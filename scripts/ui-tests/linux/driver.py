@@ -86,7 +86,8 @@ def name_of(node):
 
 def role_of(node):
     try:
-        return node.get_role_name()
+        # Its name before at-spi2-core 2.53, as in Ubuntu 24.04.
+        return "button" if (role := node.get_role_name()) == "push button" else role
     except GLib.Error:
         return ""
 

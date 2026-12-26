@@ -15,11 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: local-pair, build: "15507667", rev: x86_64-playstore-ps16k-37.0_r06, image: "android-37.0;google_apis_playstore_ps16k" }
-          - { name: old-emulator, build: "15507667", rev: "", image: "android-37.0;google_apis_playstore_ps16k" }
-          - { name: image-37.2, build: "", rev: "", image: "android-37.2;google_apis_playstore_ps16k" }
-          - { name: image-37.2-atd, build: "", rev: "", image: "android-37.2;google_atd" }
-          - { name: image-36, build: "", rev: "", image: "android-36;google_apis" }
+          - { name: atd-1, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: atd-2, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: atd-3, build: "", rev: "", image: "android-37.2;google_atd" }
     env:
       IMAGE: "system-images;${{ matrix.image }};x86_64"
     steps:

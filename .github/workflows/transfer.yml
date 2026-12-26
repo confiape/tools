@@ -40,8 +40,11 @@ concurrency:
 
 env:
   NDK_VERSION: "30.0.16248370"
-  # The Android that asks for permission to use the local network.
-  IMAGE: "system-images;android-37.0;google_apis_playstore_ps16k;x86_64"
+  # Android 17 is the first that asks for permission to use the local network. This image is the one for
+  # automated tests. With the others of Android 17, the emulator 37.3.10 without a graphics card breaks:
+  # surfaceflinger aborts every few seconds ("hasReadColorBufferDma") and closes the app. `screencap` does
+  # it here too, so there are no pictures of Android.
+  IMAGE: "system-images;android-37.2;google_atd;x86_64"
 
 jobs:
   # As in ci.yml, the debug build is enough.

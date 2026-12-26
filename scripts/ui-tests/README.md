@@ -85,8 +85,8 @@ scripts/ui-tests/android/emulator.sh stop
 `relay.py` la une con el emulador.
 
 `.github/workflows/transfer.yml` pasa las cuatro en GitHub Actions: en los pull requests que cambian el envío, la parte de Android o la
-prueba, cada lunes en `main`, y a mano con `gh workflow run transfer.yml --ref RAMA`. Si falla, el artefacto `transfer-logs` tiene las
-capturas y los registros de las dos apps. No es obligatorio para unir, porque no corre en todos los pull requests.
+prueba, cada lunes en `main`, y a mano con `gh workflow run transfer.yml --ref RAMA`. Si falla, el artefacto `transfer-logs` tiene la
+captura de Linux y los registros de las dos apps. No es obligatorio para unir, porque no corre en todos los pull requests.
 
 ## Lo que necesita otra red
 

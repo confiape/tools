@@ -13,7 +13,7 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **Web:** códigos HTTP, cURL a código y User-Agent.
 - **Red:** enviar archivos y texto entre el PC y el teléfono, IP local y pública, dispositivos de la red, cliente HTTP, consulta DNS, ping y traceroute (este solo en Linux y Windows), probar puertos, encender un equipo (Wake-on-LAN) y calculadora IP/CIDR.
 - **DevOps:** Secrets de Kubernetes, `.env` y ConfigMap, `docker run` a Compose y chmod.
-- **Conversores y tiempo:** calculadora, bases numéricas, tamaños en bytes, reloj mundial, cronómetro y temporizador.
+- **Conversores y tiempo:** calculadora, bases numéricas, tamaños en bytes, reloj mundial, calendario con los feriados del Perú, cronómetro y temporizador.
 
 Está hecha con Rust y [Slint](https://slint.dev). La arquitectura y los límites están en [PLAN.md](PLAN.md), y las decisiones y mediciones en [docs](docs).
 

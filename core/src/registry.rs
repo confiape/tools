@@ -484,6 +484,14 @@ pub const TOOLS: &[Tool] = &[
         show: tools::world_clock::show,
     },
     Tool {
+        id: "calendar",
+        name: "Calendario",
+        description: "Los meses, con los feriados del Perú",
+        category: "units",
+        keywords: &["feriados", "peru", "mes", "fecha", "semana santa", "festivos", "calendar", "holidays"],
+        show: tools::calendar::show,
+    },
+    Tool {
         id: "timer",
         name: "Cronómetro y temporizador",
         description: "Con vueltas y alarma",

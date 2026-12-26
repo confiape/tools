@@ -253,6 +253,7 @@ fn kind(kind: Kind) -> ui::Kind {
         Kind::Markdown => ui::Kind::Markdown,
         Kind::Grid => ui::Kind::Grid,
         Kind::Clocks => ui::Kind::Clocks,
+        Kind::Month => ui::Kind::Month,
         Kind::BigTime => ui::Kind::BigTime,
     }
 }

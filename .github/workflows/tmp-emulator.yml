@@ -13,10 +13,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: old-16k, build: "15507667", image: "android-37.0;google_apis_playstore_ps16k", gpu: swiftshader_indirect }
-          - { name: old-4k, build: "15507667", image: "android-37.0;google_apis", gpu: swiftshader_indirect }
-          - { name: new-lavapipe, build: "", image: "android-37.0;google_apis_playstore_ps16k", gpu: lavapipe }
-          - { name: new-36, build: "", image: "android-36;google_apis", gpu: swiftshader_indirect }
+          - { name: local-pair, build: "15507667", rev: x86_64-playstore-ps16k-37.0_r06, image: "android-37.0;google_apis_playstore_ps16k" }
+          - { name: next-emulator, build: "17302827", rev: "", image: "android-37.0;google_apis_playstore_ps16k" }
+          - { name: image-37.2, build: "", rev: "", image: "android-37.2;google_apis_playstore_ps16k" }
+          - { name: image-37.2-atd, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: image-37.1, build: "", rev: "", image: "android-37.1;google_apis_ps16k" }
     name: ${{ matrix.name }}
     steps:
       - name: boot
@@ -25,19 +26,25 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm --settle
           t="$ANDROID_HOME/cmdline-tools/latest/bin"; export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           IMAGE="system-images;${{ matrix.image }};x86_64"
-          "$t/sdkmanager" --list 2>/dev/null | grep 'system-images;android-37.*x86_64' || true
+          true
           yes | "$t/sdkmanager" --licenses > /dev/null || true
           "$t/sdkmanager" platform-tools emulator "$IMAGE" > /dev/null
           if [ -n "${{ matrix.build }}" ]; then
             curl -fsSLo /tmp/e.zip https://dl.google.com/android/repository/emulator-linux_x64-${{ matrix.build }}.zip
             cp "$ANDROID_HOME/emulator/package.xml" /tmp; rm -rf "$ANDROID_HOME/emulator"; unzip -q /tmp/e.zip -d "$ANDROID_HOME"; cp /tmp/package.xml "$ANDROID_HOME/emulator/"
           fi
+          if [ -n "${{ matrix.rev }}" ]; then
+            d="$ANDROID_HOME/system-images/$(tr ';' / <<<"${{ matrix.image }}")"
+            curl -fsSLo /tmp/i.zip https://dl.google.com/android/repository/sys-img/google_apis_playstore/${{ matrix.rev }}.zip
+            cp "$d/x86_64/package.xml" /tmp/i.xml; rm -rf "$d/x86_64"; unzip -q /tmp/i.zip -d "$d"; cp /tmp/i.xml "$d/x86_64/package.xml"
+          fi
           "$t/avdmanager" create avd --name t --package "$IMAGE" --device pixel_6 < /dev/null
           printf '%s\n' hw.ramSize=4096M hw.cpu.ncore=4 >> "$ANDROID_AVD_HOME/t.avd/config.ini"
-          "$ANDROID_HOME/emulator/emulator" -avd t -port 5580 -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }} > /tmp/emu.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd t -port 5580 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
           adb="$ANDROID_HOME/platform-tools/adb -s emulator-5580"
-          $adb wait-for-device
-          until [ "$($adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+          timeout 60 $adb wait-for-device || { cat /tmp/emu.log; exit 1; }
+          end=$((SECONDS+240))
+          until [ "$($adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; [ $SECONDS -lt $end ] || { cat /tmp/emu.log; $adb logcat -d | tail -50; exit 1; }; done
           for i in 1 2 3 4; do $adb shell am start -a android.settings.SETTINGS; sleep 12; $adb shell input keyevent 3; sleep 12; done
           $adb exec-out screencap -p > /tmp/s.png; ls -l /tmp/s.png
           head -1 /tmp/emu.log; $adb shell getprop ro.build.fingerprint

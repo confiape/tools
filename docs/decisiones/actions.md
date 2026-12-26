@@ -15,3 +15,5 @@
 - **Un cambio solo en `android/` no compila nada en su pull request.** Se compila en local o con `transfer`.
 - **Solo `main` guarda cachés**, y los demás las leen. GitHub da 10 GB y borra las más antiguas, y las de un pull request solo las lee él mismo.
   A cambio, un pull request que cambia las bibliotecas las compila en cada push.
+- **`packages` hace los tres paquetes a la vez y por separado**: si un sistema falla, los demás salen igual. El de Windows no pasa las pruebas,
+  porque algunas de red fallan ahí (issue 21) y lo dejarían sin paquetes. Los archivos se suben tal cual, sin otro ZIP alrededor.

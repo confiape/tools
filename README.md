@@ -48,8 +48,14 @@ La interfaz se prueba con los scripts de [scripts/ui-tests](scripts/ui-tests/REA
 - **Android** necesita Android Studio o un JDK 17 a 21, el SDK con `platforms;android-37.0`, `build-tools` y `ndk;30.0.16248370`, y el target `aarch64-linux-android`. `scripts/android-env.sh` define las variables. El APK sale firmado con la clave de depuración: sirve para instalarlo a mano, no para una tienda. Para el emulador, usa `x86_64` en lugar de `arm64`.
 - Los tres guardan `target/LICENCIAS.txt` dentro del paquete y se detienen si una biblioteca tiene una licencia que no se puede usar aquí.
 
-`.github/workflows/slint.yml` hace lo mismo al subir un tag `slint-v*` o al lanzarlo a mano. En cada push a `main` y en cada pull request,
-`.github/workflows/ci.yml` pasa las pruebas, clippy y la prueba `smoke` de la interfaz en Linux.
+En GitHub Actions, un cambio solo compila lo que le afecta (los documentos, nada):
+
+| Workflow | Qué hace | Cuándo |
+|---|---|---|
+| `ci` | Pruebas, clippy y la prueba `smoke` de la interfaz en Linux | En los pull requests y en `main`. `scripts/ci-changes.py` decide qué trabajos hacen falta |
+| `windows` | Suelta archivos en la app de Windows | En los pull requests y en `main`, si cambia el código o esa prueba |
+| `transfer` | Envía archivos entre Linux y Android | En los pull requests que cambian el envío o Android, y cada lunes |
+| `packages` | Los tres paquetes de la tabla de arriba | Al subir un tag `slint-v*` o a mano |
 
 ## Tareas
 

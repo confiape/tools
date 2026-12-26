@@ -17,6 +17,7 @@ on:
       - core/src/tools/net_panel.rs
       - core/src/tools/send_files.rs
       - scripts/android*.sh
+      - scripts/licenses.py
       - scripts/ui-tests/relay.py
       - scripts/ui-tests/transfer.*
       - scripts/ui-tests/android/driver.py
@@ -80,6 +81,7 @@ jobs:
           java-version: 21
           # Maven Central answers "too many requests" when every run downloads all of it.
           cache: gradle
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Install the Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
@@ -87,6 +89,8 @@ jobs:
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: |
           mkdir -p ~/.android
           keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"

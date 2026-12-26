@@ -128,8 +128,8 @@ powershell -ExecutionPolicy Bypass -File drag.ps1 -Clip clip.mp4 -Image sample.p
 ```
 
 Si se lanza como administrador, se vuelve a iniciar sin esos permisos, y la app con ella: con ellos, Windows no deja soltar archivos
-desde el Explorador. Lo comprueba en la app antes de empezar. El trabajo `drag` de `.github/workflows/windows.yml` la ejecuta en cada
-pull request: la sesión de `windows-latest` tiene escritorio, de 1024 × 768, y deja mover el ratón y arrastrar.
+desde el Explorador. Lo comprueba en la app antes de empezar. El trabajo `drag` de `.github/workflows/windows.yml` la ejecuta en los
+pull requests que cambian el código o esa prueba: la sesión de `windows-latest` tiene escritorio, de 1024 × 768, y deja mover el ratón y arrastrar.
 
 `tools.json` sale de `python3 scripts/ui-tests/tools.py`. En una máquina virtual de QEMU con el agente, desde Linux:
 

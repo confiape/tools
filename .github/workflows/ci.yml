@@ -8,12 +8,37 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its previous run. On main nothing is cancelled: each push only looks at its
+# own files, so one of documents would hide that the code of the previous one was not tested.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
+# `test`, `clippy` and `smoke` are required to merge. This workflow cannot have `paths`: a required job that never
+# starts blocks the pull request. One that is skipped by its `if` counts as passed.
 jobs:
+  # Tells which of the others are needed.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      test: ${{ steps.changes.outputs.test }}
+      clippy: ${{ steps.changes.outputs.clippy }}
+      smoke: ${{ steps.changes.outputs.smoke }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The merge of the pull request and its two parents.
+          fetch-depth: 2
+      - run: scripts/ci-changes.py test
+      - id: changes
+        run: scripts/ci-changes.py
+
+  # Only a clear "false" skips a job. Without `!cancelled()`, it would also be skipped, and count as passed, when
+  # `changes` fails.
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -22,10 +47,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake pkg-config libfontconfig-dev
       - run: rustup toolchain install
+      # Only main saves, because everyone reads its cache. The one of a pull request serves nobody else, and all of
+      # them together do not fit in the 10 GB of GitHub.
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test --workspace --locked
 
   clippy:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.clippy != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -35,10 +66,14 @@ jobs:
           sudo apt-get install -y build-essential cmake pkg-config libfontconfig-dev
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   # Opens every tool in the real app. The debug build is enough, and much faster to compile.
   smoke:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.smoke != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -50,6 +85,8 @@ jobs:
             libxtst6 libxkbcommon-x11-0 libxcursor1 libxi6 libx11-xcb1 fonts-dejavu-core
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build --locked -p tools-slint
       # The Python of the system, which is the one that has gi.
       - run: PATH="/usr/bin:$PATH" PROGRAM="$PWD/target/debug/tools-slint" scripts/ui-tests/linux/session.sh scripts/ui-tests/linux/smoke.py

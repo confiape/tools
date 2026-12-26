@@ -13,13 +13,13 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **Web:** códigos HTTP, cURL a código y User-Agent.
 - **Red:** enviar archivos y texto entre el PC y el teléfono, IP local y pública, dispositivos de la red, cliente HTTP, consulta DNS, ping y traceroute (este solo en Linux y Windows), probar puertos, encender un equipo (Wake-on-LAN) y calculadora IP/CIDR.
 - **DevOps:** Secrets de Kubernetes, `.env` y ConfigMap, `docker run` a Compose y chmod.
-- **Conversores y tiempo:** bases numéricas, tamaños en bytes, reloj mundial, cronómetro y temporizador.
+- **Conversores y tiempo:** calculadora, bases numéricas, tamaños en bytes, reloj mundial, cronómetro y temporizador.
 
 Está hecha con Rust y [Slint](https://slint.dev). La arquitectura y los límites están en [PLAN.md](PLAN.md), y las decisiones y mediciones en [docs](docs).
 
 ## Desde la terminal
 
-En Linux y Windows, las herramientas de texto, datos y codificación también se usan con `tools`, sin ventana ni escritorio:
+En Linux y Windows, las herramientas de texto, datos y codificación y la calculadora también se usan con `tools`, sin ventana ni escritorio:
 
 ```sh
 tools list                                      # las que hay
@@ -28,6 +28,7 @@ cat datos.json | tools json-pretty --sort
 tools csv-json ventas.csv > ventas.json
 tools text-diff antes.txt despues.txt > cambios.patch
 tools url --source "año nuevo"                  # el texto, en una opción
+tools calculator --source "(12.5 + 3) * 2^8"
 tools base64 --mode archivo foto.png | tools base64 --mode decodificar > copia.png
 ```
 

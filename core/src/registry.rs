@@ -452,6 +452,14 @@ pub const TOOLS: &[Tool] = &[
         show: tools::chmod::show,
     },
     Tool {
+        id: "calculator",
+        name: "Calculadora",
+        description: "Escribe la cuenta y ve el resultado",
+        category: "units",
+        keywords: &["calcular", "cuenta", "operaciones", "sumar", "restar", "multiplicar", "dividir", "porcentaje", "raiz", "potencia", "calculator", "math"],
+        show: tools::calculator::show,
+    },
+    Tool {
         id: "number-base",
         name: "Bases numéricas",
         description: "Decimal, hexadecimal, binario y octal",

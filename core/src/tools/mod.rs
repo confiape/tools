@@ -5,6 +5,7 @@ pub mod archive;
 pub mod base32_58;
 pub mod base64;
 pub mod bytes;
+pub mod calculator;
 pub mod chmod;
 pub mod cidr;
 pub mod csv_json;

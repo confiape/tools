@@ -112,6 +112,18 @@ fn every_option_works() {
 }
 
 #[test]
+fn a_calculation_that_is_not_complete_fails() {
+    assert_eq!(result(&["calculator"], "(12.5 + 3) * 2^8\n"), "3968\n");
+    let rounded = run(&["calculator", "--source", "1.234/3"], &[]).unwrap();
+    assert_eq!(rounded.messages.len(), 2);
+    assert_eq!(rounded.output.unwrap(), b"0.411333333333333\n");
+    for source in ["", "2+", "5/0"] {
+        let outcome = run(&["calculator"], &[source.as_bytes()]).unwrap();
+        assert_eq!((outcome.output, outcome.messages.len()), (None, 1), "{source}");
+    }
+}
+
+#[test]
 fn every_tool_gives_its_result() {
     for (line, content, expected) in [
         (&["json-pretty"][..], r#"{"b":1,"a":[]}"#, "{\n  \"b\": 1,\n  \"a\": []\n}\n"),

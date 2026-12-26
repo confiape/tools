@@ -4,11 +4,16 @@ Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
+; Windows 10 and 11 share this identifier, which is also the one of windows.manifest.
+ManifestSupportedOS Win10
 
 !include MUI2.nsh
 !include FileFunc.nsh
 
 !define NAME "Tools Slint"
+; The GitHub account that publishes it. If it is signed one day, use the name of the certificate here and in windows.rc.
+!define PUBLISHER "confiape"
+!define WEBSITE "https://github.com/confiape/tools"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\com.warren.tools.slint"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !define APPROVED "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
@@ -22,7 +27,10 @@ VIAddVersionKey "ProductName" "${NAME}"
 VIAddVersionKey "FileDescription" "Instalador de ${NAME}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "ProductVersion" "${VERSION}"
-VIAddVersionKey "LegalCopyright" ""
+VIAddVersionKey "CompanyName" "${PUBLISHER}"
+VIAddVersionKey "LegalCopyright" "© 2026 ${PUBLISHER}"
+VIAddVersionKey "InternalName" "tools-slint-setup"
+VIAddVersionKey "OriginalFilename" "tools-slint_${VERSION}_x64-setup.exe"
 
 !define MUI_ICON "..\app\assets\icon.ico"
 !define MUI_UNICON "..\app\assets\icon.ico"
@@ -60,7 +68,9 @@ Section
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "${NAME}"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\tools-slint.exe"
-  WriteRegStr HKCU "${UNINSTALL}" "Publisher" "${NAME}"
+  WriteRegStr HKCU "${UNINSTALL}" "Publisher" "${PUBLISHER}"
+  WriteRegStr HKCU "${UNINSTALL}" "URLInfoAbout" "${WEBSITE}"
+  WriteRegStr HKCU "${UNINSTALL}" "HelpLink" "${WEBSITE}/issues"
   WriteRegStr HKCU "${UNINSTALL}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${UNINSTALL}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'

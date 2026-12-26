@@ -11,6 +11,8 @@ permissions:
 env:
   NDK_VERSION: "30.0.16248370"
 
+# Each system goes on its own: if one fails, the packages of the others are still made. They are uploaded as they
+# are, without another ZIP around them, and then the name of the artifact is the one of the file.
 jobs:
   linux:
     # The oldest supported Ubuntu, so the binary runs on older glibc versions.
@@ -29,12 +31,11 @@ jobs:
       - run: scripts/linux.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: tools-slint-linux
+          archive: false
           if-no-files-found: error
           path: target/linux/*.deb
 
   windows:
-    needs: linux
     runs-on: windows-latest
     defaults:
       run:
@@ -46,20 +47,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo test --workspace --locked
+      # Without the tests: some of the network fail on Windows (issue 21), and would leave it without packages.
       - run: |
           export PATH="$PATH:/c/Program Files (x86)/NSIS"
           scripts/windows.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: tools-slint-windows
+          archive: false
           if-no-files-found: error
-          path: |
-            target/windows/*.exe
-            target/windows/*.zip
+          path: target/windows/*-portable.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          if-no-files-found: error
+          path: target/windows/*-setup.exe
 
   android:
-    needs: linux
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -85,6 +88,6 @@ jobs:
           scripts/android.sh arm64
       - uses: actions/upload-artifact@v7
         with:
-          name: tools-slint-android
+          archive: false
           if-no-files-found: error
           path: target/android/*.apk

@@ -21,7 +21,7 @@
 ## Las que quedan fuera
 
 - **Ver Markdown**: muestra el documento con su formato, y en la terminal no hay dónde dibujarlo.
-- **Las demás categorías** no entran en esta primera parte. Algunas también son de texto, como cURL a código, `.env` y ConfigMap, Secret de Kubernetes,
+- **Las demás categorías**, salvo la calculadora, no entran en esta primera parte. Algunas también son de texto, como cURL a código, `.env` y ConfigMap, Secret de Kubernetes,
   `docker run` a Compose, chmod, CIDR o bases numéricas, y servirían con una línea en `catalog.rs`. Las de archivos, PDF, imágenes, video y red necesitan
   además el proceso aparte, mostrar el progreso y poder cancelar.
 - **«Mostrar todo»**, de «Comparar textos», solo cambia lo que se ve en la pantalla.

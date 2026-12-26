@@ -95,3 +95,5 @@ base32-58
   --plain [texto] hex
   --no-padding
   --source TEXT
+calculator
+  --source TEXT

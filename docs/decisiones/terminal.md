@@ -30,4 +30,4 @@
 
 - El `.deb` lo pone en `/usr/bin/tools`. En Windows va en la carpeta de la app, y **el instalador no cambia el `PATH`**: con NSIS hay que leerlo y
   escribirlo entero, y uno largo se puede perder. El README dice cómo agregarlo.
-- El `.deb` sigue pidiendo las bibliotecas del escritorio, porque lleva los dos programas. `tools` solo necesita la libc, y se puede copiar suelto.
+- El `.deb` sigue pidiendo las bibliotecas del escritorio, porque lleva los dos programas. `tools` solo necesita la libc y `libgcc`, y se puede copiar suelto.

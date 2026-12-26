@@ -13,28 +13,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: base, build: "", image: google_apis_playstore_ps16k, extra: "" }
-          - { name: old-emulator, build: "15507667", image: google_apis_playstore_ps16k, extra: "" }
-          - { name: no-directmem, build: "", image: google_apis_playstore_ps16k, extra: "-feature -GLDirectMem" }
-          - { name: no-dma, build: "", image: google_apis_playstore_ps16k, extra: "-feature -GLDMA,-GLDMA2" }
-          - { name: image-4k, build: "", image: google_apis, extra: "" }
+          - { name: old-16k, build: "15507667", image: "android-37.0;google_apis_playstore_ps16k", gpu: swiftshader_indirect }
+          - { name: old-4k, build: "15507667", image: "android-37.0;google_apis", gpu: swiftshader_indirect }
+          - { name: new-lavapipe, build: "", image: "android-37.0;google_apis_playstore_ps16k", gpu: lavapipe }
+          - { name: new-36, build: "", image: "android-36;google_apis", gpu: swiftshader_indirect }
     name: ${{ matrix.name }}
     steps:
-      - run: |
+      - name: boot
+        run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm --settle
           t="$ANDROID_HOME/cmdline-tools/latest/bin"; export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
-          IMAGE="system-images;android-37.0;${{ matrix.image }};x86_64"
+          IMAGE="system-images;${{ matrix.image }};x86_64"
           "$t/sdkmanager" --list 2>/dev/null | grep 'system-images;android-37.*x86_64' || true
           yes | "$t/sdkmanager" --licenses > /dev/null || true
           "$t/sdkmanager" platform-tools emulator "$IMAGE" > /dev/null
           if [ -n "${{ matrix.build }}" ]; then
             curl -fsSLo /tmp/e.zip https://dl.google.com/android/repository/emulator-linux_x64-${{ matrix.build }}.zip
-            rm -rf "$ANDROID_HOME/emulator"; unzip -q /tmp/e.zip -d "$ANDROID_HOME"
+            cp "$ANDROID_HOME/emulator/package.xml" /tmp; rm -rf "$ANDROID_HOME/emulator"; unzip -q /tmp/e.zip -d "$ANDROID_HOME"; cp /tmp/package.xml "$ANDROID_HOME/emulator/"
           fi
           "$t/avdmanager" create avd --name t --package "$IMAGE" --device pixel_6 < /dev/null
           printf '%s\n' hw.ramSize=4096M hw.cpu.ncore=4 >> "$ANDROID_AVD_HOME/t.avd/config.ini"
-          "$ANDROID_HOME/emulator/emulator" -avd t -port 5580 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect ${{ matrix.extra }} > /tmp/emu.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd t -port 5580 -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }} > /tmp/emu.log 2>&1 &
           adb="$ANDROID_HOME/platform-tools/adb -s emulator-5580"
           $adb wait-for-device
           until [ "$($adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done

@@ -8,6 +8,7 @@ name: transfer
 # It must not be a required check: with paths, the pull requests that do not run it would wait forever.
 on:
   push: # TEMPORARY
+    paths: [scripts/**, .github/workflows/transfer.yml]
     branches: [issue-8]
   pull_request:
     paths:

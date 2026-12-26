@@ -1,32 +1,11 @@
 # "Enviar entre dispositivos" between the Linux app and the one in an Android emulator.
 name: transfer
 
-# It builds two apps and starts an emulator, too much for every push. So it runs:
-# - in the pull requests that change the sending, the Android part or the test itself,
-# - every Monday on main, for what breaks it from elsewhere (Slint, the window, the runners),
-# - and by hand, for any branch.
-# It must not be a required check: with paths, the pull requests that do not run it would wait forever.
+# It builds two apps and starts an emulator, and what breaks it is usually the emulator. So it does not run in the
+# pull requests, only:
+# - every Monday on main,
+# - and by hand, for a branch that changes the sending or the Android part: gh workflow run transfer.yml --ref BRANCH
 on:
-  pull_request:
-    paths:
-      - .github/workflows/transfer.yml
-      - android/**
-      - app/src/inspect.rs
-      - app/src/platform/android.rs
-      - core/src/net/send/**
-      - core/src/tools/net_panel.rs
-      - core/src/tools/send_files.rs
-      - scripts/android*.sh
-      - scripts/licenses.py
-      - scripts/ui-tests/relay.py
-      - scripts/ui-tests/transfer.*
-      - scripts/ui-tests/android/driver.py
-      - scripts/ui-tests/android/emulator.sh
-      - scripts/ui-tests/linux/clipboard.py
-      - scripts/ui-tests/linux/driver.py
-      - scripts/ui-tests/linux/drag.py
-      - scripts/ui-tests/linux/fakes.py
-      - scripts/ui-tests/linux/session.sh
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:

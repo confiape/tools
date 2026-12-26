@@ -37,7 +37,10 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 mkdir -p target/windows
 "$python" scripts/licenses.py "$target"
 setup="$root/target/windows/tools-slint_${version}_x64-setup.exe"
-makensis -V2 "-DVERSION=$version" "-DPROGRAM=$root/target/$target/release/tools-slint.exe" "-DOUTPUT=$setup" packaging/installer.nsi
+program="$root/target/$target/release/tools-slint.exe"
+# On Windows, makensis only finds files with its own kind of path.
+if [ "$python" = python ]; then setup=$(cygpath -w "$setup") program=$(cygpath -w "$program"); fi
+makensis -V2 "-DVERSION=$version" "-DPROGRAM=$program" "-DOUTPUT=$setup" packaging/installer.nsi
 
 portable="target/windows/tools-slint_${version}_x64-portable.zip"
 "$python" - "$portable" "target/$target/release/tools-slint.exe" target/LICENCIAS.txt <<'PORTABLE'

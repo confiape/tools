@@ -586,7 +586,9 @@ mod tests {
 
     #[test]
     fn fails_cleanly_on_extreme_nesting() {
-        assert!(parse(&"[".repeat(100_000)).unwrap_err().reason.contains("anidamiento"));
+        // With the stack that the app gives to each tool. The one of a test is too small for this on Windows.
+        let work = || assert!(parse(&"[".repeat(100_000)).unwrap_err().reason.contains("anidamiento"));
+        std::thread::Builder::new().stack_size(64 << 20).spawn(work).unwrap().join().unwrap();
     }
 
     #[test]

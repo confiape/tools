@@ -24,6 +24,22 @@ X.XStringToKeysym.restype = ctypes.c_ulong
 X.XDefaultRootWindow.restype = ctypes.c_ulong
 DISPLAY = ctypes.c_void_p(X.XOpenDisplay(None))
 
+
+class XError(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("display", ctypes.c_void_p), ("resource", ctypes.c_ulong), ("serial", ctypes.c_ulong), ("code", ctypes.c_ubyte), ("request", ctypes.c_ubyte), ("minor", ctypes.c_ubyte)]
+
+
+@ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(XError))
+def x_error(_display, error):
+    """Xlib ends the program with any error. A window can close after it is listed, and then it only has no size."""
+    if error[0].code not in (3, 9):  # BadWindow and BadDrawable.
+        print(f"X error {error[0].code} in the request {error[0].request}", file=sys.stderr, flush=True)
+        os._exit(1)
+    return 0
+
+
+X.XSetErrorHandler(x_error)
+
 # The app only publishes its screen when something asks for it.
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 for name in ("IsEnabled", "ScreenReaderEnabled"):

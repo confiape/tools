@@ -79,6 +79,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Maven Central answers "too many requests" when every run downloads all of it.
+          cache: gradle
       - name: Install the Android SDK packages
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true

@@ -15,9 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: again-1, build: "", rev: "", image: "android-37.2;google_atd" }
-          - { name: again-2, build: "", rev: "", image: "android-37.2;google_atd" }
-          - { name: again-3, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: many-1, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: many-2, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: many-3, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: many-4, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: many-5, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: many-6, build: "", rev: "", image: "android-37.2;google_atd" }
     env:
       IMAGE: "system-images;${{ matrix.image }};x86_64"
     steps:

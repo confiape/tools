@@ -13,11 +13,11 @@ FILETYPE VFT_APP
     BLOCK "0c0a04b0"
     {
       VALUE "CompanyName", "confiape"
-      VALUE "FileDescription", "Tools Slint"
+      VALUE "FileDescription", DESCRIPTION_TEXT
       VALUE "FileVersion", VERSION_TEXT
-      VALUE "InternalName", "tools-slint"
+      VALUE "InternalName", NAME_TEXT
       VALUE "LegalCopyright", "© 2026 confiape"
-      VALUE "OriginalFilename", "tools-slint.exe"
+      VALUE "OriginalFilename", FILE_TEXT
       VALUE "ProductName", "Tools Slint"
       VALUE "ProductVersion", VERSION_TEXT
     }

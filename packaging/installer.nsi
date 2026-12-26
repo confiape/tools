@@ -1,5 +1,5 @@
 ; Installs for the current user only, without administrator rights.
-; makensis -DVERSION=0.1.0 -DPROGRAM=path\tools-slint.exe -DOUTPUT=path\setup.exe installer.nsi
+; makensis -DVERSION=0.1.0 -DPROGRAM=path\tools-slint.exe -DTERMINAL=path\tools.exe -DOUTPUT=path\setup.exe installer.nsi
 Unicode true
 ManifestDPIAware true
 SetCompressor /SOLID lzma
@@ -41,24 +41,26 @@ VIAddVersionKey "OriginalFilename" "tools-slint_${VERSION}_x64-setup.exe"
 !insertmacro MUI_LANGUAGE "Spanish"
 
 ; Windows does not let a running program be replaced.
-!macro WaitUntilClosed
-  retry:
-  IfFileExists "$INSTDIR\tools-slint.exe" 0 closed
+!macro WaitUntilClosed FILE MESSAGE
+  retry_${FILE}:
+  IfFileExists "$INSTDIR\${FILE}.exe" 0 closed_${FILE}
   ClearErrors
-  FileOpen $0 "$INSTDIR\tools-slint.exe" a
-  IfErrors 0 free
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${NAME} está abierto. Ciérralo para seguir. Si está en la bandeja, elige Salir en el menú de su icono." /SD IDCANCEL IDRETRY retry
+  FileOpen $0 "$INSTDIR\${FILE}.exe" a
+  IfErrors 0 free_${FILE}
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${MESSAGE}" /SD IDCANCEL IDRETRY retry_${FILE}
   SetErrorLevel 2
   Abort
-  free:
+  free_${FILE}:
   FileClose $0
-  closed:
+  closed_${FILE}:
 !macroend
 
 Section
-  !insertmacro WaitUntilClosed
+  !insertmacro WaitUntilClosed "tools-slint" "${NAME} está abierto. Ciérralo para seguir. Si está en la bandeja, elige Salir en el menú de su icono."
+  !insertmacro WaitUntilClosed "tools" "Una terminal está usando tools. Ciérrala para seguir."
   SetOutPath "$INSTDIR"
   File "/oname=tools-slint.exe" "${PROGRAM}"
+  File "/oname=tools.exe" "${TERMINAL}"
   File "..\target\LICENCIAS.txt"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\tools-slint.exe"
@@ -80,8 +82,10 @@ Section
 SectionEnd
 
 Section "Uninstall"
-  !insertmacro WaitUntilClosed
+  !insertmacro WaitUntilClosed "tools-slint" "${NAME} está abierto. Ciérralo para seguir. Si está en la bandeja, elige Salir en el menú de su icono."
+  !insertmacro WaitUntilClosed "tools" "Una terminal está usando tools. Ciérrala para seguir."
   Delete "$INSTDIR\tools-slint.exe"
+  Delete "$INSTDIR\tools.exe"
   Delete "$INSTDIR\LICENCIAS.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

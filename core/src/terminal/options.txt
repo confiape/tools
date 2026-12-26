@@ -1,0 +1,97 @@
+json-pretty
+  --mode [formatear] minificar
+  --indent [2] 4 tab
+  --sort
+  --source TEXT
+data-convert
+  --from [json] yaml toml xml
+  --to json [yaml] toml xml
+  --source TEXT
+  --types
+csv-json
+  --direction [csv-a-json] json-a-csv
+  --read [detectar] coma punto-y-coma tabulador barra
+  --no-header
+  --no-types
+  --no-nested
+  --source TEXT
+  --write [coma] punto-y-coma tabulador barra
+jsonpath
+  --query TEXT $
+  --mode [valores] rutas ambos
+  --source TEXT
+yaml-validate
+  --source TEXT
+markup-format
+  --language [xml] html
+  --indent [2] 4 tab
+  --minify
+  --source TEXT
+text-diff
+  --left TEXT
+  --right TEXT
+  --space
+  --case
+text-case
+  --style camelcase pascalcase snake-case constant-case kebab-case train-case dot-case path-case minusculas mayusculas tipo-oracion tipo-titulo cada-palabra invertir
+  --source TEXT
+  --no-accents
+  --digits
+lines
+  --order ninguno [alfabetico] codigo numero longitud inverso
+  --descending
+  --no-dedupe
+  --ignore-case
+  --no-blank
+  --trim
+  --source TEXT
+slug
+  --separator [guion] guion-bajo
+  --no-lowercase
+  --unicode
+  --unique
+  --limit NUMBER of 4
+  --source TEXT
+markdown-table
+  --no-pretty
+  --markdown TEXT
+base64
+  --mode [codificar] decodificar archivo
+  --url-safe
+  --text TEXT
+  --encoded TEXT
+  --format [base64] data-uri
+url
+  --action [codificar] decodificar analizar
+  --mode [componente] uri-completa
+  --source TEXT
+escape
+  --target [json] sql shell
+  --action [escapar] interpretar
+  --no-quotes
+  --ascii
+  --source TEXT
+  --dialect [estandar] mysql
+  --per-line
+hex-text
+  --from [texto] hex binario
+  --to texto hex binario
+  --text TEXT
+  --hex TEXT
+  --binary TEXT
+unicode-escape
+  --action [escapar] interpretar
+  --style [utf16] codepoint
+  --quotes
+  --all
+  --source TEXT
+html-entities
+  --action [codificar] decodificar
+  --style [minimo] con-nombre decimal hex
+  --source TEXT
+base32-58
+  --base [base32] base58
+  --action [codificar] decodificar
+  --plain [texto] hex
+  --no-padding
+  --source TEXT

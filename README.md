@@ -17,6 +17,29 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 
 Está hecha con Rust y [Slint](https://slint.dev). La arquitectura y los límites están en [PLAN.md](PLAN.md), y las decisiones y mediciones en [docs](docs).
 
+## Desde la terminal
+
+En Linux y Windows, las herramientas de texto, datos y codificación también se usan con `tools`, sin ventana ni escritorio:
+
+```sh
+tools list                                      # las que hay
+tools json-pretty --help                        # sus opciones y sus valores
+cat datos.json | tools json-pretty --sort
+tools csv-json ventas.csv > ventas.json
+tools text-diff antes.txt despues.txt > cambios.patch
+tools url --source "año nuevo"                  # el texto, en una opción
+tools base64 --mode archivo foto.png | tools base64 --mode decodificar > copia.png
+```
+
+- Lee el archivo que se le dé o la entrada estándar, tal como viene: `echo` agrega un salto de línea, y `--source` no.
+- El resultado sale por la salida estándar, y los errores y avisos por la de errores. Termina con 0 si todo va bien, 1 si la herramienta falla y 2 si la orden
+  está mal escrita.
+- Lo que en la pantalla viene activado se quita con `--no-`: `tools lines --no-dedupe`.
+- El `.deb` lo instala en `/usr/bin`. En Windows está en la carpeta de la app, `%LOCALAPPDATA%\Programs\Tools Slint`, y no se agrega solo al `PATH`: hazlo en
+  «Editar las variables de entorno de esta cuenta», o escribe la ruta entera.
+
+`tools-slint base64` sigue abriendo la ventana en esa herramienta.
+
 ## Desarrollo
 
 Hace falta [rustup](https://rustup.rs), que instala solo la versión de Rust de `rust-toolchain.toml`. En Debian o Ubuntu, además:
@@ -42,6 +65,7 @@ de Linux y Android necesitan Linux.
 cargo run -p tools-slint                    # abre la app
 cargo run -p tools-slint -- base64          # abre una herramienta directamente
 cargo run -p tools-slint -- --hidden        # empieza oculta en la bandeja
+cargo run -p tools-cli -- list              # el programa para la terminal
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
@@ -66,7 +90,7 @@ En GitHub Actions, un cambio solo compila lo que le afecta (los documentos, nada
 | Workflow | Qué hace | Cuándo |
 |---|---|---|
 | `ci` | Pruebas, clippy y la prueba `smoke` de la interfaz en Linux | En los pull requests y en `main`. `scripts/ci-changes.py` decide qué trabajos hacen falta |
-| `windows` | Suelta archivos en la app de Windows | En los pull requests y en `main`, si cambia el código o esa prueba |
+| `windows` | Suelta archivos en la app de Windows y prueba `tools` | En los pull requests y en `main`, si cambia el código o esa prueba |
 | `transfer` | Envía archivos entre Linux y Android | Cada lunes, y a mano en la rama que cambia el envío o Android |
 | `packages` | Los tres paquetes de la tabla de arriba | Al subir un tag `slint-v*` o a mano |
 
@@ -78,6 +102,7 @@ Las tareas son los [issues](https://github.com/confiape/tools/issues). [AGENTS.m
 
 1. Crea `core/src/tools/<id>.rs` con `pub fn show(ui: &mut Ui)` y sus pruebas. La función se ejecuta otra vez después de cada cambio: lee sus controles, calcula y describe la pantalla. No conoce Slint. Para probarla, `Driver` maneja los controles sin ventana.
 2. Agrega su entrada en `core/src/registry.rs`.
+3. Si es de texto, datos o codificación, agrégala también en `core/src/terminal/catalog.rs`, o di ahí por qué no sirve en la terminal.
 
 Los controles que existen están en `core/src/ui.rs`; se dibujan en `app/ui/items.slint`.
 

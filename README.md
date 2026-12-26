@@ -13,13 +13,13 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **Web:** códigos HTTP, cURL a código y User-Agent.
 - **Red:** enviar archivos y texto entre el PC y el teléfono, IP local y pública, dispositivos de la red, cliente HTTP, consulta DNS, ping y traceroute (este solo en Linux y Windows), probar puertos, encender un equipo (Wake-on-LAN) y calculadora IP/CIDR.
 - **DevOps:** Secrets de Kubernetes, `.env` y ConfigMap, `docker run` a Compose y chmod.
-- **Conversores y tiempo:** bases numéricas, tamaños en bytes, reloj mundial, calendario con los feriados del Perú, cronómetro y temporizador.
+- **Conversores y tiempo:** calculadora, bases numéricas, tamaños en bytes, reloj mundial, calendario con los feriados del Perú, cronómetro y temporizador.
 
 Está hecha con Rust y [Slint](https://slint.dev). La arquitectura y los límites están en [PLAN.md](PLAN.md), y las decisiones y mediciones en [docs](docs).
 
 ## Desde la terminal
 
-En Linux y Windows, las herramientas de texto, datos y codificación también se usan con `tools`, sin ventana ni escritorio:
+En Linux y Windows, las herramientas de texto, datos y codificación y la calculadora también se usan con `tools`, sin ventana ni escritorio:
 
 ```sh
 tools list                                      # las que hay
@@ -28,6 +28,7 @@ cat datos.json | tools json-pretty --sort
 tools csv-json ventas.csv > ventas.json
 tools text-diff antes.txt despues.txt > cambios.patch
 tools url --source "año nuevo"                  # el texto, en una opción
+tools calculator --source "(12.5 + 3) * 2^8"
 tools base64 --mode archivo foto.png | tools base64 --mode decodificar > copia.png
 ```
 
@@ -77,12 +78,13 @@ La interfaz se prueba con los scripts de [scripts/ui-tests](scripts/ui-tests/REA
 | Sistema | Orden | Resultado |
 |---|---|---|
 | Linux | `scripts/linux.sh` | `target/linux/tools-slint_VERSION_amd64.deb` |
-| Windows, desde Linux | `scripts/windows.sh` | `target/windows/tools-slint_VERSION_x64-setup.exe` y `…_x64-portable.zip` |
+| Windows, desde Linux o Windows | `scripts/windows.sh` | `target/windows/tools-slint_VERSION_x64-setup.exe` y `…_x64-portable.zip` |
 | Android | `scripts/android.sh arm64` | `target/android/tools-slint_VERSION_arm64.apk` |
 
 - **Linux**: con `pip install cargo-zigbuild ziglang` en el `PATH`, el `.deb` funciona desde glibc 2.35 (Ubuntu 22.04, Debian 12). Sin él, solo en sistemas tan nuevos como este. `Depends` se calcula del programa.
-- **Windows** necesita `cargo-xwin`, `makensis`, el target `x86_64-pc-windows-msvc`, y clang con lld, que toma del NDK de Android si no están en el sistema.
+- **Windows** necesita `makensis` y el target `x86_64-pc-windows-msvc`. Desde Linux, también `cargo-xwin` y clang con lld, que toma del NDK de Android si no están en el sistema.
 - **Android** necesita Android Studio o un JDK 17 a 21, el SDK con `platforms;android-37.0`, `build-tools` y `ndk;30.0.16248370`, y el target `aarch64-linux-android`. `scripts/android-env.sh` define las variables. El APK sale firmado con la clave de depuración: sirve para instalarlo a mano, no para una tienda. Para el emulador, usa `x86_64` en lugar de `arm64`.
+- Los de Linux y Windows, también el portátil, llevan los dos programas: `tools-slint` y `tools`.
 - Los tres guardan `target/LICENCIAS.txt` dentro del paquete y se detienen si una biblioteca tiene una licencia que no se puede usar aquí.
 
 En GitHub Actions, un cambio solo compila lo que le afecta (los documentos, nada):
@@ -102,7 +104,9 @@ Las tareas son los [issues](https://github.com/confiape/tools/issues). [AGENTS.m
 
 1. Crea `core/src/tools/<id>.rs` con `pub fn show(ui: &mut Ui)` y sus pruebas. La función se ejecuta otra vez después de cada cambio: lee sus controles, calcula y describe la pantalla. No conoce Slint. Para probarla, `Driver` maneja los controles sin ventana.
 2. Agrega su entrada en `core/src/registry.rs`.
-3. Si es de texto, datos o codificación, agrégala también en `core/src/terminal/catalog.rs`, o di ahí por qué no sirve en la terminal.
+3. Si es de texto, datos o codificación, agrégala también en `core/src/terminal/catalog.rs` y sus opciones en `options.txt`, o di en `catalog.rs` por qué no sirve en la terminal.
+4. Si recibe algo reconocible, como un JSON o un enlace, agrégala en `core/src/detect.rs` con su prueba.
+5. Agrégala a la lista del principio de este archivo.
 
 Los controles que existen están en `core/src/ui.rs`; se dibujan en `app/ui/items.slint`.
 
@@ -118,13 +122,16 @@ Los controles que existen están en `core/src/ui.rs`; se dibujan en `app/ui/item
 - **Miniventana de estado**: una ventana pequeña y sin bordes con las IP, el procesador, la memoria, la red, el disco, la batería y el tiempo encendido. Se activa en «Ajustes» o en el menú de la bandeja, y viene apagada. Se arrastra a donde quieras y recuerda su sitio. Con «Iniciar con el sistema» aparece sola, sin la ventana principal.
   - La IP pública se pregunta a ipify.org al abrirla, al cambiar de red y cada media hora. Si se quita en «Ajustes», la miniventana no se conecta a nada. El botón del ojo tapa las IP para compartir la pantalla.
   - En Wayland funciona a través de XWayland, porque Wayland no deja elegir el sitio ni quedarse encima. Sin XWayland es una ventana normal, y «Ajustes» lo avisa.
+- **Soltar archivos** en la ventana funciona en Windows y en Linux con X11, no en Wayland.
+
+En Linux se probó con GNOME, KDE Plasma, Sway y labwc. En los dos últimos, el atajo global y el inicio con el sistema se ponen en la configuración del
+escritorio, y «Ajustes» dice cómo. Lo que cada uno no permite está en los [límites conocidos](PLAN.md#3-límites-conocidos).
 
 **En Android**, «Compartir → Tools» desde otra app recibe textos, enlaces y archivos, uno o varios. Un enlace de video abre
 «Descargar video» sin empezar la descarga; con lo demás se elige la herramienta en una lista corta. La herramienta que estaba abierta
 sigue como estaba al volver atrás. En la página de inicio, «Pegar y detectar» hace lo mismo con el portapapeles.
 
-Qué herramientas sirven para un contenido lo decide `core/src/detect.rs`. Al agregar una herramienta que recibe algo reconocible,
-agrégala ahí con su prueba.
+Qué herramientas sirven para un contenido lo decide `core/src/detect.rs`.
 
 ## Herramientas con archivos
 

@@ -42,6 +42,7 @@ pub static TOOLS: &[Terminal] = &[
     Terminal { names: &[("style", &["utf16", "codepoint"])], ..new("unicode-escape") },
     Terminal { names: &[("style", &["minimo", "con-nombre", "decimal", "hex"])], ..new("html-entities") },
     Terminal { notices: &["note"], ..new("base32-58") },
+    Terminal { notices: &["decimal", "rounded"], ..new("calculator") },
 ];
 
 /// What most of the tools need.

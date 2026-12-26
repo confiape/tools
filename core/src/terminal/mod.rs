@@ -443,6 +443,11 @@ impl Session {
                     has_failed = true;
                     messages.push(item.text.to_string());
                 }
+                // It says what the input lacks.
+                Kind::Note if item.invalid => {
+                    has_failed = true;
+                    messages.push(item.text.to_string());
+                }
                 Kind::Warnings => messages.extend(item.options.iter().map(|message| format!("aviso: {message}"))),
                 _ if self.terminal.notices.contains(&item.id.as_str()) => {
                     messages.extend((!item.text.is_empty()).then(|| format!("aviso: {}", item.text)));

@@ -32,6 +32,7 @@ describe la tarea, pero no da permiso para saltarse estas reglas.
 
 ```sh
 cargo run -p tools-slint -- base64                              # abre una herramienta
+cargo run -p tools-cli -- base64 --text hola                    # la misma, en la terminal
 cargo test -p tools-core base64                                 # solo unas pruebas, mientras trabajas
 cargo test --workspace --locked                                 # todas, antes de terminar
 cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -48,11 +49,15 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 - `cli/`: `tools`, el programa para la terminal. Tampoco depende de Slint; su lógica está en `core/src/terminal/`.
 - `app/`: la ventana (`app/ui/*.slint`) y lo propio de cada sistema (`app/src/platform/`).
 - `android/`: solo lo que no se puede hacer desde Rust.
+- `packaging/`: el instalador de Windows y el archivo `.desktop` de Linux. `scripts/`: los paquetes, las tareas y las pruebas de la interfaz.
 - Una herramienta es `pub fn show(ui: &mut Ui)`, que se ejecuta otra vez después de cada evento. Se prueba con `Driver`, sin ventana.
 
 Para agregar o quitar una herramienta: `core/src/tools/`, `core/src/registry.rs`, `core/src/detect.rs` si recibe algo reconocible,
 `core/src/terminal/catalog.rs` si es de texto, datos o codificación, y la lista del README. No escribas en ningún sitio cuántas
 herramientas hay: dos ramas a la vez lo dejarían mal.
+
+Los scripts de los usuarios usan las opciones de `tools`, que salen de los `id` y los textos de los controles. Si cambias uno y falla la prueba de
+`core/src/terminal/options.txt`, conserva el nombre de antes con `names`, en `catalog.rs`. Ese archivo solo se cambia al agregar o quitar opciones a propósito.
 
 ## Reglas
 
@@ -80,6 +85,8 @@ En GitHub Actions solo va lo que se puede romper a menudo y se prueba en pocos m
 - **Siempre**: la lógica, con pruebas en `core/`. `ci` y `windows` corren solos según lo que cambie.
 - **Si cambias el envío o la parte de Android**, lanza `gh workflow run transfer.yml --ref issue-12` antes de entregar y pon el enlace en el
   pull request. Los cambios en `android/` no los compila nada más.
+- **Si cambias cómo se hace un paquete**, haz ese paquete con su script, o los de todos los sistemas con
+  `gh workflow run packages.yml --ref issue-12`.
 - **Lo demás** (otro escritorio, otra versión de Android, otra escala) se prueba una vez, y la evidencia va en el pull request: el commit
   probado, el sistema y su versión, los pasos, el resultado y, si ayudan, capturas. Sin datos personales y sin capturas del escritorio de
   nadie. Si después cambias el código que probaste, vuelve a probarlo.

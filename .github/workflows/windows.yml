@@ -13,6 +13,10 @@ jobs:
   drag:
     runs-on: windows-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
@@ -30,5 +34,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shots
+          name: shots${{ matrix.try }}
           path: shots

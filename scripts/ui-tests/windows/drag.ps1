@@ -102,7 +102,7 @@ function Start-Drag([string[]] $Files) {
   $cursor::Position = $corner
   Start-Sleep -Milliseconds 200
   [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
-  if (!(Soon { $Shared.State -eq 'dragging' } 5)) { throw 'the mouse does not start the drag' }
+  if (!(Soon { $Shared.State -eq 'dragging' } 5)) { throw "the mouse does not start the drag: state '$($Shared.State)', closed $($Running.IsCompleted), mouse at $($cursor::Position), $($Source.Streams.Error) $($Source.InvocationStateInfo.Reason)" }
 }
 function Move-Mouse([Drawing.Point] $To) {
   $from = $cursor::Position

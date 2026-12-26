@@ -21,6 +21,8 @@ export struct CellData {
     button: string,
     has-check: bool,
     checked: bool,
+    /// From 0 to 1, or -1 without a bar.
+    bar: float,
 }
 
 export struct RowData {

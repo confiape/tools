@@ -45,18 +45,21 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 ## Estructura
 
 - `core/`: la lógica y la descripción de cada pantalla. **No depende de Slint.** Casi todas las pruebas están aquí.
+- `cli/`: `tools`, el programa para la terminal. Tampoco depende de Slint; su lógica está en `core/src/terminal/`.
 - `app/`: la ventana (`app/ui/*.slint`) y lo propio de cada sistema (`app/src/platform/`).
 - `android/`: solo lo que no se puede hacer desde Rust.
 - Una herramienta es `pub fn show(ui: &mut Ui)`, que se ejecuta otra vez después de cada evento. Se prueba con `Driver`, sin ventana.
 
 Para agregar o quitar una herramienta: `core/src/tools/`, `core/src/registry.rs`, `core/src/detect.rs` si recibe algo reconocible,
-y la lista del README. No escribas en ningún sitio cuántas herramientas hay: dos ramas a la vez lo dejarían mal.
+`core/src/terminal/catalog.rs` si es de texto, datos o codificación, y la lista del README. No escribas en ningún sitio cuántas
+herramientas hay: dos ramas a la vez lo dejarían mal.
 
 ## Reglas
 
 - **Poca memoria y tamaño** es el motivo del proyecto. Antes de sumar una biblioteca, mira si ya viene con otra y mide lo que suma.
   `scripts/licenses.py` detiene la compilación si su licencia no se puede usar.
-- **Nunca reemplazar ni borrar archivos del usuario.** Solo «Renombrar archivos» cambia originales, tras confirmar.
+- **Nunca reemplazar ni borrar archivos del usuario.** Solo «Renombrar archivos» cambia originales, y solo «Espacio en disco» los envía a la
+  papelera del sistema, las dos tras confirmar.
 - **Los archivos del usuario se procesan en el proceso aparte** (`core/src/files/worker.rs`), porque uno dañado puede tumbarlo.
 - **Nada se conecta a la red sin que el usuario lo pida**, y lo que escribe no se guarda.
 - `telluride-rs` y Slint tienen la versión fija. Para cambiar la primera, sigue «Actualizar el motor de descargas» del README.

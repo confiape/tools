@@ -1,0 +1,17 @@
+[package]
+name = "tools-cli"
+description = "The tools of text, data and encoding, for the terminal"
+version.workspace = true
+edition.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "tools"
+path = "src/main.rs"
+
+[dependencies]
+# Never Slint: this program has to work without a desktop.
+tools-core = { path = "../core" }
+
+[build-dependencies]
+embed-resource = "3"

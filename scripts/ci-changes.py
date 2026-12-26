@@ -18,6 +18,8 @@ RULES = [
     # Even a document: the code can include it.
     ("core/*", ALL),
     ("app/*", ALL),
+    # `smoke` only opens the window.
+    ("cli/*", {"test", "clippy"}),
     ("docs/*", set()),
     (".claude/*", set()),
     ("*.md", set()),
@@ -85,6 +87,7 @@ def test():
         (["core/src/registry.rs"], everything),
         (["app/ui/main.slint"], everything),
         (["core/data/notes.md"], everything),
+        (["cli/src/main.rs", "README.md"], "clippy test"),
         (["Cargo.lock"], everything),
         (["rust-toolchain.toml"], everything),
         (["android/launcher.c", "android/app/build.gradle.kts"], nothing),

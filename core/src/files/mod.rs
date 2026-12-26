@@ -14,6 +14,8 @@ pub mod ocr;
 pub mod pdf;
 pub mod picture;
 pub mod rename;
+pub mod trash;
+pub mod usage;
 pub mod work;
 pub mod worker;
 

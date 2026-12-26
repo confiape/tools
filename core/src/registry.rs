@@ -21,6 +21,7 @@ pub const CATEGORIES: &[Category] = &[
     Category { id: "units", name: "Conversores y tiempo" },
 ];
 
+#[derive(Clone, Copy)]
 pub struct Tool {
     pub id: &'static str,
     pub name: &'static str,
@@ -255,6 +256,16 @@ pub const TOOLS: &[Tool] = &[
         category: "files",
         keywords: &["rename", "nombres", "numerar", "prefijo", "sufijo", "extensión", "lote", "batch"],
         show: tools::rename_files::show,
+    },
+    // An Android application only sees the files that it is given.
+    #[cfg(not(target_os = "android"))]
+    Tool {
+        id: "disk-usage",
+        name: "Espacio en disco",
+        description: "Qué ocupa más en una carpeta, y a la papelera",
+        category: "files",
+        keywords: &["limpiar", "limpieza", "liberar espacio", "tamaño de carpetas", "peso", "archivos grandes", "disk usage", "du", "papelera", "disco lleno"],
+        show: tools::disk_usage::show,
     },
     Tool {
         id: "image-convert",
@@ -521,6 +532,7 @@ mod tests {
             ("comprimir pdf", "pdf-compress"),
             ("zip", "archive"),
             ("renombrar", "rename"),
+            ("liberar espacio", "disk-usage"),
             ("webp", "image-convert"),
             ("exif", "image-metadata"),
             ("airdrop", "send-files"),

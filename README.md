@@ -8,7 +8,7 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **Datos:** JSON Pretty; conversión entre JSON, YAML, TOML, XML y CSV; JSONPath; validador de YAML; formato de XML y HTML.
 - **Texto:** comparador, mayúsculas y estilos, ordenar líneas, slug, y vista previa y tablas de Markdown.
 - **Codificación:** Base64, URL, escape para JSON, SQL y shell, texto/hex/binario, entidades HTML, escapes Unicode, y Base32 y Base58.
-- **Archivos:** ver un PDF; unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); y cambiar el nombre de muchos archivos (solo en Linux y Windows).
+- **Archivos:** ver un PDF; unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); cambiar el nombre de muchos archivos, y ver qué ocupa el espacio de una carpeta y enviarlo a la papelera (estas dos, solo en Linux y Windows).
 - **Imágenes y video:** comprimir, cambiar de tamaño y convertir (JPEG, PNG, WebP; lee también GIF, BMP, TIFF, ICO y SVG, y HEIC en Android), ver o quitar los metadatos sin tocar los píxeles, leer el texto de una imagen, y descargar un video público o una lista de YouTube y otros sitios, o solo su audio. De tus videos: hacer un GIF, recortarlos y sacar su audio en MP3 o M4A.
 - **Web:** códigos HTTP, cURL a código y User-Agent.
 - **Red:** enviar archivos y texto entre el PC y el teléfono, IP local y pública, dispositivos de la red, cliente HTTP, consulta DNS, ping y traceroute (este solo en Linux y Windows), probar puertos, encender un equipo (Wake-on-LAN) y calculadora IP/CIDR.
@@ -16,6 +16,29 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **Conversores y tiempo:** bases numéricas, tamaños en bytes, reloj mundial, cronómetro y temporizador.
 
 Está hecha con Rust y [Slint](https://slint.dev). La arquitectura y los límites están en [PLAN.md](PLAN.md), y las decisiones y mediciones en [docs](docs).
+
+## Desde la terminal
+
+En Linux y Windows, las herramientas de texto, datos y codificación también se usan con `tools`, sin ventana ni escritorio:
+
+```sh
+tools list                                      # las que hay
+tools json-pretty --help                        # sus opciones y sus valores
+cat datos.json | tools json-pretty --sort
+tools csv-json ventas.csv > ventas.json
+tools text-diff antes.txt despues.txt > cambios.patch
+tools url --source "año nuevo"                  # el texto, en una opción
+tools base64 --mode archivo foto.png | tools base64 --mode decodificar > copia.png
+```
+
+- Lee el archivo que se le dé o la entrada estándar, tal como viene: `echo` agrega un salto de línea, y `--source` no.
+- El resultado sale por la salida estándar, y los errores y avisos por la de errores. Termina con 0 si todo va bien, 1 si la herramienta falla y 2 si la orden
+  está mal escrita.
+- Lo que en la pantalla viene activado se quita con `--no-`: `tools lines --no-dedupe`.
+- El `.deb` lo instala en `/usr/bin`. En Windows está en la carpeta de la app, `%LOCALAPPDATA%\Programs\Tools Slint`, y no se agrega solo al `PATH`: hazlo en
+  «Editar las variables de entorno de esta cuenta», o escribe la ruta entera.
+
+`tools-slint base64` sigue abriendo la ventana en esa herramienta.
 
 ## Desarrollo
 
@@ -42,6 +65,7 @@ de Linux y Android necesitan Linux.
 cargo run -p tools-slint                    # abre la app
 cargo run -p tools-slint -- base64          # abre una herramienta directamente
 cargo run -p tools-slint -- --hidden        # empieza oculta en la bandeja
+cargo run -p tools-cli -- list              # el programa para la terminal
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
@@ -66,7 +90,7 @@ En GitHub Actions, un cambio solo compila lo que le afecta (los documentos, nada
 | Workflow | Qué hace | Cuándo |
 |---|---|---|
 | `ci` | Pruebas, clippy y la prueba `smoke` de la interfaz en Linux | En los pull requests y en `main`. `scripts/ci-changes.py` decide qué trabajos hacen falta |
-| `windows` | Suelta archivos en la app de Windows | En los pull requests y en `main`, si cambia el código o esa prueba |
+| `windows` | Suelta archivos en la app de Windows y prueba `tools` | En los pull requests y en `main`, si cambia el código o esa prueba |
 | `transfer` | Envía archivos entre Linux y Android | Cada lunes, y a mano en la rama que cambia el envío o Android |
 | `packages` | Los tres paquetes de la tabla de arriba | Al subir un tag `slint-v*` o a mano |
 
@@ -78,6 +102,7 @@ Las tareas son los [issues](https://github.com/confiape/tools/issues). [AGENTS.m
 
 1. Crea `core/src/tools/<id>.rs` con `pub fn show(ui: &mut Ui)` y sus pruebas. La función se ejecuta otra vez después de cada cambio: lee sus controles, calcula y describe la pantalla. No conoce Slint. Para probarla, `Driver` maneja los controles sin ventana.
 2. Agrega su entrada en `core/src/registry.rs`.
+3. Si es de texto, datos o codificación, agrégala también en `core/src/terminal/catalog.rs`, o di ahí por qué no sirve en la terminal.
 
 Los controles que existen están en `core/src/ui.rs`; se dibujan en `app/ui/items.slint`.
 
@@ -106,7 +131,7 @@ agrégala ahí con su prueba.
 La lógica está en `core/src/files/`, y la parte común de sus pantallas en `core/src/tools/file_panel.rs`.
 
 - El trabajo lo hace otro proceso del mismo programa (`tools-slint --worker`), que termina con cada tarea. Un archivo dañado puede tumbar ese proceso, no la ventana, y su memoria se libera al acabar.
-- Nunca se reemplaza ni se borra un archivo. Los resultados se escriben en una carpeta oculta `.tools-slint-…` del destino y se mueven al terminar con un nombre libre. Solo «Renombrar archivos» cambia los originales, después de confirmar, y se puede deshacer.
+- Nunca se reemplaza ni se borra un archivo. Los resultados se escriben en una carpeta oculta `.tools-slint-…` del destino y se mueven al terminar con un nombre libre. Solo dos herramientas tocan los originales, siempre después de confirmar: «Renombrar archivos», que se puede deshacer, y «Espacio en disco», que los envía a la papelera del sistema y nunca los borra.
 - Al terminar se puede abrir el resultado o su carpeta y, si son varios, cada archivo pulsando su fila. En Android, también compartirlo o verlo en Descargas. Siempre hay que pulsar: nada se abre solo. Los programas y scripts no se abren desde aquí, solo se muestra su carpeta. Es la misma pieza para todas las herramientas, `core/src/tools/saved.rs`.
 - En Android los archivos se leen sin copiarlos ni pedir permisos, y los resultados van a Descargas (Android 10 o posterior; antes, las herramientas de archivos no pueden guardarlos: lo dicen al abrirse y no empiezan el trabajo). Si la app pasa a segundo plano, el sistema puede pausar el trabajo.
 

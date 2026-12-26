@@ -155,6 +155,14 @@ impl Work {
         Self::spawn(move |shared| action(&|part, label| *lock(&shared.state) = State::Running(part, label.to_owned())))
     }
 
+    /// As [`Work::run`], for what only reads and can stop when it is dropped.
+    pub fn watch(action: impl FnOnce(&dyn Fn(f32, &str), &AtomicBool) + Send + 'static) -> Self {
+        Self::spawn(move |shared| {
+            action(&|part, label| *lock(&shared.state) = State::Running(part, label.to_owned()), &shared.is_cancelled);
+            Ok(Outcome::default())
+        })
+    }
+
     fn spawn(action: impl FnOnce(&Shared) -> Result<Outcome, String> + Send + 'static) -> Self {
         let shared = Arc::new(Shared { state: Mutex::new(State::Running(-1.0, String::new())), is_cancelled: AtomicBool::new(false), child: Mutex::new(None) });
         lock(&ACTIVE).push(shared.clone());

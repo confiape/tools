@@ -5,4 +5,4 @@
   gráfica se rompe: `surfaceflinger` aborta cada pocos segundos (`hasReadColorBufferDma`) y cierra la app. El emulador 37.4.5 hace lo mismo,
   y el 36.6.11 no llega a arrancar en GitHub Actions. Android 16 funciona, pero no pide ese permiso.
 - Lo que se pierde: páginas de memoria de 16 KB, y las capturas de Android, porque `screencap` aborta igual. La pantalla se lee como texto.
-- **No es obligatoria para unir**: solo corre cuando cambia algo del envío, y un trabajo obligatorio que no corre bloquea el pull request.
+- **No es obligatoria para unir**, porque no corre en los pull requests. El motivo está en `actions.md`.

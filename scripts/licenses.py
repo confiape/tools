@@ -19,7 +19,7 @@ NAMES = re.compile(r"(?i)(licen[cs]e|copying|copyright|notice|patents)")
 
 
 def run(*command):
-    return subprocess.run(command, cwd=root, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(command, cwd=root, check=True, capture_output=True, encoding="utf-8").stdout
 
 
 def allowed(expression):
@@ -49,7 +49,7 @@ for (name, version), package in sorted(used.items()):
     files += [file for name in ("vendor", "assets", "libdeflate") if (folder / name).is_dir() for file in sorted((folder / name).iterdir()) if NAMES.match(file.name)]
     # The GPL is only one of the choices that Slint gives.
     for file in [file for file in files if "GPL" not in file.name.upper()] or [None]:
-        text = file.read_text(errors="replace").strip() if file else f"Licencia {expression}. El paquete no trae su texto."
+        text = file.read_text(encoding="utf-8", errors="replace").strip() if file else f"Licencia {expression}. El paquete no trae su texto."
         if f"{name} {version}" not in texts[text]:
             texts[text].append(f"{name} {version}")
 if refused:
@@ -57,10 +57,10 @@ if refused:
 
 out = ["Tools Slint usa estas bibliotecas de otras personas. Gracias a todas.", ""]
 out += [f"{name} {version}: {package['license']}" for (name, version), package in sorted(used.items())]
-out += ["", (root / "core/data/ocr/LICENSE.txt").read_text().strip()]
+out += ["", (root / "core/data/ocr/LICENSE.txt").read_text(encoding="utf-8").strip()]
 for text, names in texts.items():
     out += ["", "=" * 80, ", ".join(names), "", text]
 path = root / "target/LICENCIAS.txt"
 path.parent.mkdir(exist_ok=True)
-path.write_text("\n".join(out) + "\n")
+path.write_text("\n".join(out) + "\n", encoding="utf-8")
 print(f"{path}: {len(used)} libraries, {path.stat().st_size // 1024} KB")

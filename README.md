@@ -22,8 +22,21 @@ Está hecha con Rust y [Slint](https://slint.dev). La arquitectura y los límite
 Hace falta [rustup](https://rustup.rs), que instala solo la versión de Rust de `rust-toolchain.toml`. En Debian o Ubuntu, además:
 
 ```sh
-sudo apt install build-essential cmake pkg-config libfontconfig-dev
+sudo apt install build-essential pkg-config libfontconfig-dev
 ```
+
+`scripts/setup.sh check` dice qué falta en este equipo para todo lo demás: las pruebas de la interfaz, los paquetes de Windows y Android, el emulador
+y las máquinas virtuales. `scripts/setup.sh install` lo instala en Ubuntu, y con `install base` solo lo necesario para compilar y tomar tareas.
+
+En **Windows** es otro script, que instala con `winget`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 check
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 install
+```
+
+Los `.sh` se ejecutan ahí en Git Bash. En Windows se compila, se prueba y se hacen sus paquetes; el `.deb`, el APK y las pruebas de la interfaz
+de Linux y Android necesitan Linux.
 
 ```sh
 cargo run -p tools-slint                    # abre la app
@@ -54,7 +67,7 @@ En GitHub Actions, un cambio solo compila lo que le afecta (los documentos, nada
 |---|---|---|
 | `ci` | Pruebas, clippy y la prueba `smoke` de la interfaz en Linux | En los pull requests y en `main`. `scripts/ci-changes.py` decide qué trabajos hacen falta |
 | `windows` | Suelta archivos en la app de Windows | En los pull requests y en `main`, si cambia el código o esa prueba |
-| `transfer` | Envía archivos entre Linux y Android | En los pull requests que cambian el envío o Android, y cada lunes |
+| `transfer` | Envía archivos entre Linux y Android | Cada lunes, y a mano en la rama que cambia el envío o Android |
 | `packages` | Los tres paquetes de la tabla de arriba | Al subir un tag `slint-v*` o a mano |
 
 ## Tareas

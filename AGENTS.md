@@ -6,13 +6,16 @@ muchas alternativas ya se probaron y se descartaron.
 
 ## Tareas
 
-Las tareas son los issues de `confiape/tools`, y el tablero es https://github.com/users/confiape/projects/4 (privado). Hace falta `gh` con
-la cuenta `confiape` y el permiso `project`.
+Las tareas son los issues de `confiape/tools`, y el tablero es https://github.com/users/confiape/projects/4 (privado). Cada persona usa
+su propia cuenta de GitHub en `gh`, con el permiso `project`; el dueño la invita al repositorio y al tablero. No compartas cuentas ni tokens.
 
 ```sh
 scripts/task.sh list        # las que nadie ha tomado
 scripts/task.sh take 12     # la reserva y crea ../tools-slint-12 con la rama issue-12
 ```
+
+El orden completo, paso a paso, está en `.claude/skills/tarea/SKILL.md` (en Claude Code, `/tarea 12`). `scripts/setup.sh check` dice qué le falta al
+equipo; instalarlo lo decide una persona. En Windows es `scripts\setup.ps1`, y los `.sh` se ejecutan en Git Bash.
 
 1. **Toma la tarea con `take` antes de escribir código.** La reserva es la rama `issue-12` en GitHub: si ya existe, la tiene otro, y se
    elige otra tarea. No uses su rama ni su carpeta.
@@ -66,6 +69,17 @@ Están en `scripts/ui-tests/`, y su README dice cómo usarlas. Antes de lanzarla
 - Si alguien lo usa por RustDesk, **no las lances**: puede pasarse a la pantalla de la prueba y dejar la del usuario.
 - No inicies otro GNOME fuera de la máquina virtual de `gnome.sh`.
 - Buscar dispositivos, anunciarse y despertar equipos no se prueba en la red real: usa `scripts/isolated-network.sh`.
+
+## Qué se automatiza y qué lleva evidencia
+
+En GitHub Actions solo va lo que se puede romper a menudo y se prueba en pocos minutos. No agregues un workflow sin que lo pida el issue.
+
+- **Siempre**: la lógica, con pruebas en `core/`. `ci` y `windows` corren solos según lo que cambie.
+- **Si cambias el envío o la parte de Android**, lanza `gh workflow run transfer.yml --ref issue-12` antes de entregar y pon el enlace en el
+  pull request. Los cambios en `android/` no los compila nada más.
+- **Lo demás** (otro escritorio, otra versión de Android, otra escala) se prueba una vez, y la evidencia va en el pull request: el commit
+  probado, el sistema y su versión, los pasos, el resultado y, si ayudan, capturas. Sin datos personales y sin capturas del escritorio de
+  nadie. Si después cambias el código que probaste, vuelve a probarlo.
 
 ## Documentación
 

@@ -1,6 +1,8 @@
 # Source this file before running Android builds:  . scripts/android-env.sh
 # Existing values win, so CI or another machine can override them.
 export JAVA_HOME="${TOOLS_JAVA_HOME:-$HOME/android-studio/jbr}"
+# Without Android Studio, the one that scripts/setup.sh installs.
+[ -d "$JAVA_HOME" ] || export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export NDK_HOME="${NDK_HOME:-$ANDROID_HOME/ndk/30.0.16248370}"
 

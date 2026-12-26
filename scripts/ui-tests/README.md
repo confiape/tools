@@ -88,9 +88,9 @@ scripts/ui-tests/android/emulator.sh stop
 `CLOSE=sender` o `CLOSE=receiver` cierra la app de Linux mientras envía o recibe. La app de Linux corre sin red propia (hace falta `bwrap`), así que no se anuncia en la red de verdad:
 `relay.py` la une con el emulador.
 
-`.github/workflows/transfer.yml` pasa las cuatro en GitHub Actions: en los pull requests que cambian el envío, la parte de Android o la
-prueba, cada lunes en `main`, y a mano con `gh workflow run transfer.yml --ref RAMA`. Si falla, el artefacto `transfer-logs` tiene la
-captura de Linux y los registros de las dos apps. No es obligatorio para unir, porque no corre en todos los pull requests.
+`.github/workflows/transfer.yml` pasa las cuatro en GitHub Actions cada lunes en `main`, y a mano con
+`gh workflow run transfer.yml --ref RAMA`. No corre en los pull requests: si cambias el envío o la parte de Android, lánzala antes de
+entregar. Si falla, el artefacto `transfer-logs` tiene la captura de Linux y los registros de las dos apps.
 
 ## Lo que necesita otra red
 

@@ -4,7 +4,7 @@ import pathlib
 import re
 import sys
 
-source = (pathlib.Path(__file__).resolve().parents[2] / "core/src/registry.rs").read_text()
+source = (pathlib.Path(__file__).resolve().parents[2] / "core/src/registry.rs").read_text(encoding="utf-8")
 tools = []
 for match in re.finditer(r'(#\[cfg\(not\(target_os = "android"\)\)\]\s*)?Tool \{\s*id: "([^"]+)",\s*name: "([^"]+)"', source):
     if not (match[1] and "android" in sys.argv):

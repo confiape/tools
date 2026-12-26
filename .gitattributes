@@ -1,0 +1,2 @@
+# Git for Windows changes the ends of the lines by default, and bash cannot read a script with them.
+* text=auto eol=lf

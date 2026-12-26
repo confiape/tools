@@ -21,6 +21,7 @@ pub const CATEGORIES: &[Category] = &[
     Category { id: "units", name: "Conversores y tiempo" },
 ];
 
+#[derive(Clone, Copy)]
 pub struct Tool {
     pub id: &'static str,
     pub name: &'static str,

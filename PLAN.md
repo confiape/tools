@@ -7,6 +7,7 @@ sus herramientas y otras para archivos, PDF, imágenes, red, video y audio, para
 
 ```
 core/      lógica de cada herramienta y descripción de su pantalla. Sin Slint. Aquí están las pruebas.
+cli/       `tools`, las herramientas de texto, datos y codificación en la terminal. Sin Slint.
 app/       ventana, navegación y controles (app/ui/*.slint), y lo propio de cada sistema (app/src/platform).
 android/   proyecto Gradle mínimo: actividad, servicio de descargas y MediaStore, en Kotlin.
 packaging/ instalador de Windows y paquete .deb.

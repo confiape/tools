@@ -7,6 +7,7 @@ on:
     paths: &paths
       - .github/workflows/windows.yml
       - app/**
+      - cli/**
       - core/**
       - Cargo.lock
       - Cargo.toml
@@ -36,6 +37,8 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo build --locked -p tools-slint
+      # The program for the terminal, with its real outputs.
+      - run: cargo test --locked -p tools-cli
       - shell: powershell
         run: scripts/ui-tests/windows/drag.ps1 -Clip core/data/test/clip.mp4 -Image core/data/ocr/sample.png -Program target/debug/tools-slint.exe -Shots shots
       - uses: actions/upload-artifact@v7

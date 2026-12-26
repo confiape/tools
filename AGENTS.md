@@ -45,12 +45,14 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 ## Estructura
 
 - `core/`: la lógica y la descripción de cada pantalla. **No depende de Slint.** Casi todas las pruebas están aquí.
+- `cli/`: `tools`, el programa para la terminal. Tampoco depende de Slint; su lógica está en `core/src/terminal/`.
 - `app/`: la ventana (`app/ui/*.slint`) y lo propio de cada sistema (`app/src/platform/`).
 - `android/`: solo lo que no se puede hacer desde Rust.
 - Una herramienta es `pub fn show(ui: &mut Ui)`, que se ejecuta otra vez después de cada evento. Se prueba con `Driver`, sin ventana.
 
 Para agregar o quitar una herramienta: `core/src/tools/`, `core/src/registry.rs`, `core/src/detect.rs` si recibe algo reconocible,
-y la lista del README. No escribas en ningún sitio cuántas herramientas hay: dos ramas a la vez lo dejarían mal.
+`core/src/terminal/catalog.rs` si es de texto, datos o codificación, y la lista del README. No escribas en ningún sitio cuántas
+herramientas hay: dos ramas a la vez lo dejarían mal.
 
 ## Reglas
 

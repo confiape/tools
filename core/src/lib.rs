@@ -17,6 +17,8 @@ pub mod registry;
 pub mod shell;
 #[cfg(not(target_os = "android"))]
 pub mod status;
+#[cfg(not(target_os = "android"))]
+pub mod terminal;
 pub mod text;
 pub mod tools;
 pub mod ui;

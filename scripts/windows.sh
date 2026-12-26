@@ -32,21 +32,22 @@ CLANG
 fi
 # Without the Visual C++ library, which not every computer has.
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-Ctarget-feature=+crt-static"
-cargo $build --release --locked --target "$target" -p tools-slint
+cargo $build --release --locked --target "$target" -p tools-slint -p tools-cli
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 mkdir -p target/windows
 "$python" scripts/licenses.py "$target"
 setup="$root/target/windows/tools-slint_${version}_x64-setup.exe"
 program="$root/target/$target/release/tools-slint.exe"
+terminal="$root/target/$target/release/tools.exe"
 # On Windows, makensis only finds files with its own kind of path.
-if [ "$python" = python ]; then setup=$(cygpath -w "$setup") program=$(cygpath -w "$program"); fi
-makensis -V2 "-DVERSION=$version" "-DPROGRAM=$program" "-DOUTPUT=$setup" packaging/installer.nsi
+if [ "$python" = python ]; then setup=$(cygpath -w "$setup") program=$(cygpath -w "$program") terminal=$(cygpath -w "$terminal"); fi
+makensis -V2 "-DVERSION=$version" "-DPROGRAM=$program" "-DTERMINAL=$terminal" "-DOUTPUT=$setup" packaging/installer.nsi
 
 portable="target/windows/tools-slint_${version}_x64-portable.zip"
-"$python" - "$portable" "target/$target/release/tools-slint.exe" target/LICENCIAS.txt <<'PORTABLE'
+"$python" - "$portable" "target/$target/release/tools-slint.exe" "target/$target/release/tools.exe" target/LICENCIAS.txt <<'PORTABLE'
 import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED, compresslevel=9) as portable:
     for file in sys.argv[2:]:
         portable.write(file, "Tools Slint/" + os.path.basename(file))
 PORTABLE
-ls -l "target/$target/release/tools-slint.exe" "$setup" "$portable"
+ls -l "target/$target/release/tools-slint.exe" "target/$target/release/tools.exe" "$setup" "$portable"

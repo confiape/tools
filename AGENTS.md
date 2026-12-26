@@ -17,6 +17,7 @@ scripts/task.sh take 12     # la reserva y crea ../tools-slint-12 con la rama is
 1. **Toma la tarea con `take` antes de escribir código.** La reserva es la rama `issue-12` en GitHub: si ya existe, la tiene otro, y se
    elige otra tarea. No uses su rama ni su carpeta.
 2. Trabaja solo en tu carpeta, y solo en lo que pide el issue. Si encuentras otra cosa, propón un issue nuevo.
+   Las que tienen la etiqueta `necesita-aparato` no salen en la lista: hace falta una persona con el teléfono o el equipo. Tómalas solo si te lo piden.
 3. Si te bloqueas, coméntalo en el issue y ponle la etiqueta `bloqueado`.
 4. Antes de entregar, trae `main` (`git fetch && git merge origin/main`) y vuelve a pasar las pruebas y clippy.
 5. Abre un pull request con `Closes #12` y rellena su plantilla. No lo unas: lo decide una persona.

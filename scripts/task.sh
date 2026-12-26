@@ -8,7 +8,7 @@ repo=confiape/tools owner=confiape board=4
 list() {
   local taken
   taken=$(gh api --paginate "repos/$repo/git/matching-refs/heads/issue-" --jq '.[].ref | ltrimstr("refs/heads/issue-")')
-  gh issue list -R "$repo" --limit 200 --search '-label:bloqueado sort:created-asc' --json number,title --jq '.[] | "\(.number)\t\(.title)"' |
+  gh issue list -R "$repo" --limit 200 --search '-label:bloqueado -label:necesita-aparato sort:created-asc' --json number,title --jq '.[] | "\(.number)\t\(.title)"' |
     while IFS=$'\t' read -r number title; do
       grep -qx "$number" <<<"$taken" || printf '#%s\t%s\n' "$number" "$title"
     done

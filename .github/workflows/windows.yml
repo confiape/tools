@@ -1,38 +1,32 @@
-# TEMPORARY triggers, to learn what the runner allows.
 name: windows
 
 on:
   push:
-    branches: [issue-2]
+    branches: [main]
+  pull_request:
 
 permissions:
   contents: read
-  actions: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # Drops files on the real app. The debug build is enough, and much faster to compile.
   drag:
     runs-on: windows-latest
-    timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        try: [1, 2, 3, 4, 5, 6]
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
-        with:
-          name: tools-slint-debug
-          path: target/debug
-          run-id: 51898591003
-          github-token: ${{ github.token }}
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked -p tools-slint
       - shell: powershell
-        run: |
-          (Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).EnableLUA
-          whoami /groups | Select-String 'Mandatory'
-          (Get-Process explorer -ErrorAction SilentlyContinue).Count
-          scripts/ui-tests/windows/drag.ps1 -Clip core/data/test/clip.mp4 -Image core/data/ocr/sample.png -Program target/debug/tools-slint.exe -Shots shots
+        run: scripts/ui-tests/windows/drag.ps1 -Clip core/data/test/clip.mp4 -Image core/data/ocr/sample.png -Program target/debug/tools-slint.exe -Shots shots
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shots${{ matrix.try }}
+          name: drag-shots
           path: shots
+          if-no-files-found: ignore

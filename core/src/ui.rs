@@ -53,6 +53,8 @@ pub enum Kind {
     Markdown,
     Grid,
     Clocks,
+    /// Weeks of a month.
+    Month,
     BigTime,
 }
 
@@ -824,6 +826,12 @@ impl Ui {
     /// List with a place, a time and a button in each row.
     pub fn clocks(&mut self, id: &str, rows: Vec<Row>) {
         self.add(Item { kind: Kind::Clocks, id: id.into(), rows, ..Item::default() });
+    }
+
+    /// Month with a row per week. Its days have their whole description in the note, today is in
+    /// bold and the holidays have a tone. The cells without text are out of the month.
+    pub fn month(&mut self, id: &str, title: &str, days: &[&str], weeks: Vec<Row>) {
+        self.add(Item { kind: Kind::Month, id: id.into(), label: title.into(), options: strings(days), rows: weeks, ..Item::default() });
     }
 
     /// Time in big digits.

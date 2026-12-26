@@ -58,5 +58,6 @@ scripts/   compilar para cada sistema.
 - En una pantalla pequeña, con un resultado largo, los botones para abrir lo guardado quedan debajo de él.
 - En Android, Slint no publica la pantalla para TalkBack. En Linux y Windows sí hay accesibilidad.
 - El dibujado por software muestra los emojis en un color.
-- La documentación de Slint pide Android 8; el APK declara Android 7 (API 24), sin probar.
+- **Android 7 a 9:** guardar en Descargas necesita Android 10, así que las herramientas de archivos, recibir de otro dispositivo y
+  descargar video no pueden guardar sus resultados. Android 7 se probó solo en un emulador x86_64.
 - La alarma del temporizador en Android necesita la app abierta, igual que en la versión de Tauri.

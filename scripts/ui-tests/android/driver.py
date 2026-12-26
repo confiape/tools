@@ -188,4 +188,4 @@ def shot(path):
 
 def memory():
     """Proportional memory, in MB."""
-    return round(int(re.search(r"TOTAL PSS:\s+(\d+)", shell(f"dumpsys meminfo {PACKAGE}"))[1]) / 1024, 1)
+    return round(int(re.search(r"TOTAL(?: PSS)?:\s+(\d+)", shell(f"dumpsys meminfo {PACKAGE}"))[1]) / 1024, 1)

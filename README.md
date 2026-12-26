@@ -1,6 +1,6 @@
 # Tools Slint
 
-Caja de herramientas para programador, nativa, para Linux, Windows y Android.
+Caja de herramientas para programador, nativa, para Linux, Windows y Android 7 o posterior.
 Tiene casi todas las herramientas de la versión en Tauri y otras para archivos, PDF, imágenes, red, video y audio, con mucha menos memoria.
 Funciona sin conexión salvo para descargar videos y las herramientas de red, que se conectan solo cuando lo pides. No guarda
 lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los equipos que enciendes, hasta que los olvides.
@@ -89,7 +89,7 @@ La lógica está en `core/src/files/`, y la parte común de sus pantallas en `co
 - El trabajo lo hace otro proceso del mismo programa (`tools-slint --worker`), que termina con cada tarea. Un archivo dañado puede tumbar ese proceso, no la ventana, y su memoria se libera al acabar.
 - Nunca se reemplaza ni se borra un archivo. Los resultados se escriben en una carpeta oculta `.tools-slint-…` del destino y se mueven al terminar con un nombre libre. Solo «Renombrar archivos» cambia los originales, después de confirmar, y se puede deshacer.
 - Al terminar se puede abrir el resultado o su carpeta y, si son varios, cada archivo pulsando su fila. En Android, también compartirlo o verlo en Descargas. Siempre hay que pulsar: nada se abre solo. Los programas y scripts no se abren desde aquí, solo se muestra su carpeta. Es la misma pieza para todas las herramientas, `core/src/tools/saved.rs`.
-- En Android los archivos se leen sin copiarlos ni pedir permisos, y los resultados van a Descargas (Android 10 o posterior). Si la app pasa a segundo plano, el sistema puede pausar el trabajo.
+- En Android los archivos se leen sin copiarlos ni pedir permisos, y los resultados van a Descargas (Android 10 o posterior; antes, las herramientas de archivos no pueden guardarlos y lo dicen). Si la app pasa a segundo plano, el sistema puede pausar el trabajo.
 
 ## Video, audio y texto de imágenes
 

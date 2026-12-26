@@ -59,7 +59,7 @@ fn lock<T>(value: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Runs `action` with the activity. A Java exception becomes an error with its message.
+/// Runs `action` with the activity. A Java exception becomes an error, without its message.
 fn call<R>(action: impl FnOnce(&mut Env, &JObject) -> JniResult<R>) -> Result<R, String> {
     let activity = lock(&ACTIVITY).clone().ok_or("no activity")?;
     let result = activity.vm.attach_current_thread(|env| {
@@ -240,6 +240,9 @@ pub fn worker() -> Option<std::process::Command> {
 
 /// Copies a file to Downloads, or to a folder inside.
 pub fn publish(from: &Path, name: &str, folder: &str) -> Result<Published, String> {
+    if !saves_to_downloads() {
+        return Err("Guardar en Descargas necesita Android 10 o posterior".into());
+    }
     let saved = call(|env, activity| {
         let args = [JString::new(env, from.to_string_lossy())?, JString::new(env, name)?, JString::new(env, folder)?];
         let args = [JValue::Object(&args[0]), JValue::Object(&args[1]), JValue::Object(&args[2])];
@@ -248,7 +251,7 @@ pub fn publish(from: &Path, name: &str, folder: &str) -> Result<Published, Strin
     });
     let saved = saved.map_err(|error| {
         eprintln!("tools-slint: {error}");
-        if error.contains("Android 10") { "Guardar en Descargas necesita Android 10 o posterior".to_owned() } else { "No se pudo guardar en Descargas. Revisa si queda espacio.".to_owned() }
+        "No se pudo guardar en Descargas. Revisa si queda espacio."
     })?;
     // The address first: names can have any letter.
     let (uri, name) = saved.split_once('\n').unwrap_or((&saved, name));

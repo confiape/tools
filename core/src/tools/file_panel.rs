@@ -48,6 +48,15 @@ pub fn number(ui: &Ui, id: &str, name: &str, from: u64, to: u64) -> Result<u64, 
     text.trim().parse().ok().filter(|value| (from..=to).contains(value)).ok_or_else(|| Error::new(format!("{name}: escribe un número de {from} a {to}")))
 }
 
+/// Where nothing can be saved, says so and what it means for the tool. Tells whether it can.
+pub fn check_can_save(ui: &mut Ui, consequence: &str) -> bool {
+    let can_save = ui.env.can_save();
+    if !can_save {
+        ui.warnings_titled("Este Android no deja guardar en Descargas", vec![format!("Hace falta Android 10 o posterior. {consequence}")]);
+    }
+    can_save
+}
+
 /// Files chosen for a tool.
 #[derive(Default)]
 pub struct Files {
@@ -221,8 +230,9 @@ pub struct Output {
 }
 
 impl Output {
-    /// Applies the last event. Call it before drawing.
+    /// Applies the last event, and warns if nothing can be saved. Call it before drawing.
     pub fn update(&mut self, ui: &mut Ui) {
+        check_can_save(ui, "Aquí esta herramienta no puede guardar su resultado.");
         if let Some(result) = Work::take_result(&mut self.work) {
             self.result = Some(result);
         }
@@ -261,7 +271,7 @@ impl Output {
 
     /// `name` is for the folder of the results when there are several.
     pub fn start(&mut self, ui: &mut Ui, task: Task, files: &[Source], name: &str, always_folder: bool) {
-        if self.is_busy() || files.is_empty() {
+        if self.is_busy() || files.is_empty() || !ui.env.can_save() {
             return;
         }
         let folder = if ui.env.has_folders() { self.folder(files) } else { None };
@@ -273,6 +283,9 @@ impl Output {
 
     /// Where the results go, with a button to change it.
     pub fn show_folder(&self, ui: &mut Ui, files: &[Source]) {
+        if !ui.env.can_save() {
+            return;
+        }
         if !ui.env.has_folders() {
             ui.note("Se guarda en Descargas. El original no cambia.");
             return;
@@ -286,6 +299,7 @@ impl Output {
 
     /// The main button, or the progress, and then the result.
     pub fn show(&self, ui: &mut Ui, id: &str, label: &str, enabled: bool) {
+        let enabled = enabled && ui.env.can_save();
         match self.work.as_ref().map(Work::state) {
             None => {
                 ui.flow(|ui| {
@@ -379,7 +393,14 @@ impl PickedPath {
 
 #[cfg(test)]
 pub mod tests {
+    use std::path::Path;
+    use std::sync::Arc;
+
     use super::*;
+    use crate::env::Env;
+    use crate::files::disk::tests::Scratch;
+    use crate::files::pdf::tests::sample_pdf;
+    use crate::files::picture::container::tests::camera_jpeg;
     use crate::ui::{Driver, Event, Picked, PickedSource};
 
     pub fn pick(paths: &[&std::path::Path]) -> Event {
@@ -396,6 +417,81 @@ pub mod tests {
             tool.send("", Event::Tick);
         }
         panic!("it does not end");
+    }
+
+    /// An Android phone, where the results go to Downloads.
+    pub struct Phone {
+        /// From Android 10.
+        pub can_save: bool,
+    }
+
+    impl Env for Phone {
+        fn setting(&self, _: &str) -> Option<String> {
+            None
+        }
+
+        fn set_setting(&self, _: &str, _: &str) {}
+
+        fn has_folders(&self) -> bool {
+            false
+        }
+
+        fn can_save(&self) -> bool {
+            self.can_save
+        }
+    }
+
+    /// Everything that is written on the screen.
+    pub fn screen(tool: &Driver) -> String {
+        tool.view.items().flat_map(|item| [item.label.to_string(), item.text.to_string(), item.options.join("\n")]).collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn says_before_any_work_that_nothing_can_be_saved() {
+        use crate::tools::{archive, images, media_files, pdf_files};
+        const CLIP: &[u8] = include_bytes!("../../data/test/clip.mp4");
+        let scratch = Scratch::new();
+        let zip = scratch.file("a.zip", [b"PK\x05\x06".as_slice(), &[0; 18]].concat());
+        let pdf = scratch.file("a.pdf", sample_pdf(2));
+        let other = scratch.file("b.pdf", sample_pdf(1));
+        let photo = scratch.file("a.jpg", camera_jpeg(1));
+        let clip = scratch.file("a.mp4", CLIP);
+        // Each tool, what to set before its files, and its files.
+        type Case<'a> = (fn(&mut Ui), Option<(&'a str, usize)>, &'a [&'a Path]);
+        let cases: [Case; 12] = [
+            (archive::show, None, &[&zip]),
+            (archive::show, Some(("mode", 1)), &[&photo]),
+            (images::convert, None, &[&photo]),
+            (images::metadata, None, &[&photo]),
+            (media_files::gif, None, &[&clip]),
+            (media_files::cut, None, &[&clip]),
+            (media_files::audio, None, &[&clip]),
+            (pdf_files::merge, None, &[&pdf, &other]),
+            (pdf_files::pages, Some(("", 0)), &[&pdf]),
+            (pdf_files::from_images, None, &[&photo]),
+            (pdf_files::to_images, None, &[&pdf]),
+            (pdf_files::compress, None, &[&pdf]),
+        ];
+        for (at, (show, before, files)) in cases.into_iter().enumerate() {
+            for can_save in [false, true] {
+                let mut tool = Driver::with(Arc::new(Phone { can_save }), show);
+                assert_eq!(screen(&tool).contains("Android 10"), !can_save, "{at}: when it opens");
+                if let Some((id, choice)) = before.filter(|(id, _)| !id.is_empty()) {
+                    tool.choose(id, choice);
+                }
+                tool.send("files", pick(files));
+                settle(&mut tool);
+                if before.is_some_and(|(id, _)| id.is_empty()) {
+                    tool.type_in("pages", "1");
+                }
+                let text = screen(&tool);
+                assert_eq!((text.contains("Android 10"), text.contains("Se guarda en Descargas")), (!can_save, can_save), "{at}: {text}");
+                let is_empty = at == 0; // There is nothing to extract from that one.
+                assert_eq!(tool.view.find("run").unwrap().disabled, !can_save || is_empty, "{at}: {text}");
+                tool.click("run");
+                assert_eq!(tool.view.find("cancel").is_some(), can_save && !is_empty, "{at}: it starts");
+            }
+        }
     }
 
     #[test]

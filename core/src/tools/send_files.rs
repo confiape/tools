@@ -11,7 +11,7 @@ use crate::net::send::transmit::{self, Content, Phase as Out, Request};
 use crate::net::send::{Offer, PORT, Progress};
 use crate::ui::{Cell, Row, Tone, Ui};
 
-use super::file_panel::{Accepts, Files, MAX_ROWS, count, show_progress, size};
+use super::file_panel::{Accepts, Files, MAX_ROWS, check_can_save, count, show_progress, size};
 use super::saved::Opener;
 use super::net_panel::{self, Gate, REFRESH};
 
@@ -35,6 +35,9 @@ pub fn show(ui: &mut Ui) {
     let mut state: State = ui.state();
     let is_sending = state.sending.as_ref().is_some_and(|task| !task.is_done());
     let is_receiving = state.receiving.as_ref().is_some_and(|task| !task.is_done());
+    if !is_sending && !is_receiving {
+        check_can_save(ui, "Aquí se pueden recibir textos, pero no archivos. Enviar funciona igual.");
+    }
     // Changing sides would stop what is going on.
     let mode = if is_sending {
         0
@@ -193,7 +196,8 @@ fn show_receive(ui: &mut Ui, state: &mut State) {
 
     let current = state.receiving.as_ref().map(|task| (task.look(|state| state.clone()), task.is_done()));
     let Some((receiving, is_done)) = current else {
-        ui.note("Este dispositivo solo escucha en la red mientras recibe, y deja de hacerlo al salir de esta herramienta. Lo que llega se guarda en Descargas.");
+        let place = if ui.env.can_save() { " Lo que llega se guarda en Descargas." } else { "" };
+        ui.note(&format!("Este dispositivo solo escucha en la red mientras recibe, y deja de hacerlo al salir de esta herramienta.{place}"));
         net_panel::firewall_note(ui);
         show_start(ui, "Recibir");
         state.gates[2].show(ui);
@@ -272,6 +276,7 @@ fn show_start(ui: &mut Ui, label: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::file_panel::tests::{Phone, screen};
     use crate::ui::Driver;
 
     #[test]
@@ -279,6 +284,19 @@ mod tests {
         let mut tool = Driver::new(show);
         tool.choose("mode", 1);
         assert!(tool.view.find("receive").is_some() && tool.view.find("time").is_none() && tool.view.refresh.is_none());
+    }
+
+    #[test]
+    fn says_when_files_cannot_be_received() {
+        for can_save in [false, true] {
+            let mut tool = Driver::with(std::sync::Arc::new(Phone { can_save }), show);
+            assert_eq!(screen(&tool).contains("Android 10"), !can_save);
+            tool.choose("mode", 1);
+            let text = screen(&tool);
+            assert_eq!((text.contains("Android 10"), text.contains("se guarda en Descargas")), (!can_save, can_save), "{text}");
+            // A text can still come.
+            assert!(!tool.view.find("receive").unwrap().disabled);
+        }
     }
 
     #[test]

@@ -58,6 +58,11 @@ impl Env for Services {
         platform::save_download(file, name, folder)
     }
 
+    #[cfg(target_os = "android")]
+    fn can_save(&self) -> bool {
+        platform::saves_to_downloads()
+    }
+
     fn set_downloading(&self, active: bool) {
         platform::set_downloading(active);
     }

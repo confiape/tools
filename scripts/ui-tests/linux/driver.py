@@ -24,6 +24,22 @@ X.XStringToKeysym.restype = ctypes.c_ulong
 X.XDefaultRootWindow.restype = ctypes.c_ulong
 DISPLAY = ctypes.c_void_p(X.XOpenDisplay(None))
 
+
+class XError(ctypes.Structure):
+    _fields_ = [("type", ctypes.c_int), ("display", ctypes.c_void_p), ("resource", ctypes.c_ulong), ("serial", ctypes.c_ulong), ("code", ctypes.c_ubyte), ("request", ctypes.c_ubyte), ("minor", ctypes.c_ubyte)]
+
+
+@ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(XError))
+def x_error(_display, error):
+    """Xlib ends the program with any error. A window can close after it is listed, and then it only has no size."""
+    if error[0].code not in (3, 9):  # BadWindow and BadDrawable.
+        print(f"X error {error[0].code} in the request {error[0].request}", file=sys.stderr, flush=True)
+        os._exit(1)
+    return 0
+
+
+X.XSetErrorHandler(x_error)
+
 # The app only publishes its screen when something asks for it.
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 for name in ("IsEnabled", "ScreenReaderEnabled"):
@@ -86,7 +102,8 @@ def name_of(node):
 
 def role_of(node):
     try:
-        return node.get_role_name()
+        # Its name before at-spi2-core 2.53, as in Ubuntu 24.04.
+        return "button" if (role := node.get_role_name()) == "push button" else role
     except GLib.Error:
         return ""
 
@@ -277,8 +294,8 @@ def fill(name, text):
 
 def drop(*files):
     """Drops files on the place for them that the tool has."""
-    source = subprocess.Popen([sys.executable, HERE + "/drag.py", str(WIDTH - 60), "0", *files], env={**os.environ, "GDK_BACKEND": "x11"})
-    time.sleep(0.8)
+    source = subprocess.Popen([sys.executable, HERE + "/drag.py", str(WIDTH - 60), "0", *files], stdout=subprocess.PIPE, env={**os.environ, "GDK_BACKEND": "x11"})
+    assert source.stdout.readline(), "drag.py ended"  # It is on the screen.
     zone = next(node for node in nodes() if "suélta" in name_of(node))
     x, y, width, height = box(zone)
     move(WIDTH - 30, 20)

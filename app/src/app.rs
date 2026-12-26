@@ -246,6 +246,7 @@ fn connect(window: &MainWindow) {
     global.on_checked(|id, value| with(|app| app.send(&id, Event::Check(value))));
     global.on_chosen(|id, index| with(|app| app.send(&id, Event::Choose(index as usize))));
     global.on_clicked(|id| with(|app| app.click(&id)));
+    global.on_resized(|id, width| with(|app| app.send(&id, Event::Width(width.max(1) as u32))));
     global.on_cell_edited(|id, row, column, text| with(|app| app.send(&id, Event::Cell(row as usize, column as usize, text.into()))));
     global.on_is_enter(|before, after| is_enter(&before, &after));
     global.on_cell_entered(|id, row, column| with(|app| app.send(&id, Event::Enter(row as usize, column as usize))));

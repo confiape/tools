@@ -122,7 +122,7 @@ pub fn shared_files(names: &[&str], content: Option<&str>) -> Vec<Fit> {
     let mut fits = Vec::new();
     if all(&["pdf"]) {
         if is_single {
-            fits.extend(["pdf-pages", "pdf-compress", "pdf-images"].map(|tool| Fit::files(tool, "un PDF", &[])));
+            fits.extend(["pdf-view", "pdf-pages", "pdf-compress", "pdf-images"].map(|tool| Fit::files(tool, "un PDF", &[])));
         } else {
             fits.push(Fit::files("pdf-merge", "varios PDF", &[]));
         }
@@ -797,7 +797,7 @@ mod tests {
     #[test]
     fn shared_files_go_by_their_kind() {
         let of = |names: &[&str], content| shared_files(names, content).iter().map(|fit| fit.tool).collect::<Vec<_>>();
-        assert_eq!(of(&["a.PDF"], None), ["pdf-pages", "pdf-compress", "pdf-images", "send-files"]);
+        assert_eq!(of(&["a.PDF"], None), ["pdf-view", "pdf-pages", "pdf-compress", "pdf-images", "send-files"]);
         assert_eq!(of(&["a.pdf", "b.pdf"], None), ["pdf-merge", "archive", "send-files"]);
         assert_eq!(of(&["a.jpg"], None), ["image-convert", "image-text", "images-pdf", "image-metadata", "send-files"]);
         assert_eq!(of(&["a.jpg", "b.HEIC"], None), ["image-convert", "image-text", "images-pdf", "image-metadata", "archive", "send-files"]);

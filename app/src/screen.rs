@@ -123,6 +123,13 @@ fn changed_item(shown: &ui::ItemData, old: &Item, new: &Item, editing: &HashSet<
     });
     data.diff = update_list(&shown.diff, &old.diff, &new.diff, diff_data, |_, _, new| diff_data(new));
     data.blocks = update_list(&shown.blocks, &old.blocks, &new.blocks, block_data, |_, _, new| block_data(new));
+    if old.file == new.file && shown.kind == data.kind {
+        // Reading it again takes long.
+        data.image = shown.image.clone();
+        data.image_size = shown.image_size.clone();
+    } else {
+        show_image(&mut data, new);
+    }
     if old.columns == new.columns {
         data.columns = shown.columns.clone();
     }
@@ -238,6 +245,7 @@ fn kind(kind: Kind) -> ui::Kind {
         Kind::Table => ui::Kind::Table,
         Kind::FileDrop => ui::Kind::FileDrop,
         Kind::Image => ui::Kind::Image,
+        Kind::Page => ui::Kind::Page,
         Kind::Progress => ui::Kind::Progress,
         Kind::Details => ui::Kind::Details,
         Kind::Bullets => ui::Kind::Bullets,
@@ -395,10 +403,11 @@ fn item_data(item: &Item, editing: &HashSet<String>) -> ui::ItemData {
     data.rows = list(&item.rows, row_data);
     data.diff = list(&item.diff, diff_data);
     data.blocks = list(&item.blocks, block_data);
+    show_image(&mut data, item);
     data
 }
 
-/// All but the lists that can change in part.
+/// All but the image and the lists that can change in part.
 fn plain_data(item: &Item, editing: &HashSet<String>) -> ui::ItemData {
     let long = is_long(item, editing);
     let mut data = ui::ItemData {
@@ -421,6 +430,7 @@ fn plain_data(item: &Item, editing: &HashSet<String>) -> ui::ItemData {
         tone: tone(item.tone),
         icon: item.icon.into(),
         progress: item.progress,
+        zoom: item.zoom,
         offset: item.offset.map_or(-1, |offset| offset as i32),
         target: (&item.target).into(),
         has_file: item.file.is_some(),
@@ -453,7 +463,11 @@ fn plain_data(item: &Item, editing: &HashSet<String>) -> ui::ItemData {
         };
         data.note = slint::format!("Texto largo{hint} ({} caracteres).", group(item.text.chars().count() as u64));
     }
-    if item.kind == Kind::Image
+    data
+}
+
+fn show_image(data: &mut ui::ItemData, item: &Item) {
+    if matches!(item.kind, Kind::Image | Kind::Page)
         && let Some(file) = &item.file
     {
         match load_image(file.content.bytes(), &file.name) {
@@ -469,7 +483,6 @@ fn plain_data(item: &Item, editing: &HashSet<String>) -> ui::ItemData {
             }
         }
     }
-    data
 }
 
 /// Lines of a long text, made when they are shown.

@@ -8,7 +8,7 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **Datos:** JSON Pretty; conversión entre JSON, YAML, TOML, XML y CSV; JSONPath; validador de YAML; formato de XML y HTML.
 - **Texto:** comparador, mayúsculas y estilos, ordenar líneas, slug, y vista previa y tablas de Markdown.
 - **Codificación:** Base64, URL, escape para JSON, SQL y shell, texto/hex/binario, entidades HTML, escapes Unicode, y Base32 y Base58.
-- **Archivos:** unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); y cambiar el nombre de muchos archivos (solo en Linux y Windows).
+- **Archivos:** ver un PDF; unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); y cambiar el nombre de muchos archivos (solo en Linux y Windows).
 - **Imágenes y video:** comprimir, cambiar de tamaño y convertir (JPEG, PNG, WebP; lee también GIF, BMP, TIFF, ICO y SVG, y HEIC en Android), ver o quitar los metadatos sin tocar los píxeles, leer el texto de una imagen, y descargar un video público o una lista de YouTube y otros sitios, o solo su audio. De tus videos: hacer un GIF, recortarlos y sacar su audio en MP3 o M4A.
 - **Web:** códigos HTTP, cURL a código y User-Agent.
 - **Red:** enviar archivos y texto entre el PC y el teléfono, IP local y pública, dispositivos de la red, cliente HTTP, consulta DNS, ping y traceroute (este solo en Linux y Windows), probar puertos, encender un equipo (Wake-on-LAN) y calculadora IP/CIDR.

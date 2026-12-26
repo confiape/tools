@@ -34,6 +34,7 @@ mod net_panel;
 pub mod network_scan;
 pub mod number_base;
 pub mod pdf_files;
+pub mod pdf_view;
 pub mod ping;
 pub mod port_check;
 pub mod rename_files;

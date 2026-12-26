@@ -32,14 +32,16 @@ pub enum Task {
     Rotate { pages: Vec<usize>, degrees: i32 },
     FromImages(from_images::Options),
     Render(render::Options),
+    /// Draws a page, from 0, with this width in pixels, without making any file.
+    Show { page: usize, width: u32 },
     Compress(compress::Level),
 }
 
-pub use render::{Format as ImageFormat, Options as RenderOptions};
+pub use render::{Format as ImageFormat, Options as RenderOptions, Shown};
 
 impl Task {
     pub(super) fn is_for_each(&self) -> bool {
-        matches!(self, Self::Inspect | Self::Compress(_))
+        matches!(self, Self::Inspect | Self::Compress(_) | Self::Show { .. })
     }
 }
 
@@ -54,7 +56,13 @@ pub struct Info {
 
 const VERSION: &str = "1.7";
 
+/// To make other files with it.
 fn open(input: &Input) -> Result<Pdf> {
+    open_for(input, false)
+}
+
+/// `only_to_see` accepts the protected ones that open without a password.
+fn open_for(input: &Input, only_to_see: bool) -> Result<Pdf> {
     let data = input.map()?;
     let named = |text: &str| Error::new(format!("«{}» {text}", input.name));
     let starts = &data[..data.len().min(1024)];
@@ -63,7 +71,7 @@ fn open(input: &Input) -> Result<Pdf> {
     }
     let locked = || named("está protegido con contraseña. Quita la protección con el programa que la puso y vuelve a intentarlo.");
     // Some open without a password but with limits for the copies, which would be lost.
-    if is_encrypted(&data) {
+    if !only_to_see && is_encrypted(&data) {
         return Err(locked());
     }
     let data = Arc::new(data);
@@ -108,6 +116,9 @@ fn decode(bytes: &[u8]) -> String {
 pub fn run_each(task: &Task, input: &Input, job: &Job) -> Result<Found> {
     if let Task::Compress(level) = task {
         return compress::run(*level, input, job).map(Found::Made);
+    }
+    if let Task::Show { page, width } = task {
+        return render::show(&open_for(input, true)?, *page, *width).map(Found::Page);
     }
     let pdf = open(input)?;
     let title = pdf.metadata().title.as_ref().map(|title| decode(title).trim().to_owned()).filter(|title| !title.is_empty());

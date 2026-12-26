@@ -99,6 +99,10 @@ pub trait Env: Send + Sync {
     fn show_saved(&self, _file: &SavedFile) -> Result<(), String> {
         Err("este sistema no lo permite".into())
     }
+    /// Moves a file or a folder to the trash of the system. If it cannot, it stays in its place.
+    fn trash(&self, _path: &Path) -> Result<(), String> {
+        Err("Este sistema no tiene papelera".into())
+    }
     /// Whether [`Env::share_saved`] works, as in phones.
     fn can_share(&self) -> bool {
         false

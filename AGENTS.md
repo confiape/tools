@@ -56,7 +56,8 @@ y la lista del README. No escribas en ningún sitio cuántas herramientas hay: d
 
 - **Poca memoria y tamaño** es el motivo del proyecto. Antes de sumar una biblioteca, mira si ya viene con otra y mide lo que suma.
   `scripts/licenses.py` detiene la compilación si su licencia no se puede usar.
-- **Nunca reemplazar ni borrar archivos del usuario.** Solo «Renombrar archivos» cambia originales, tras confirmar.
+- **Nunca reemplazar ni borrar archivos del usuario.** Solo «Renombrar archivos» cambia originales, y solo «Espacio en disco» los envía a la
+  papelera del sistema, las dos tras confirmar.
 - **Los archivos del usuario se procesan en el proceso aparte** (`core/src/files/worker.rs`), porque uno dañado puede tumbarlo.
 - **Nada se conecta a la red sin que el usuario lo pida**, y lo que escribe no se guarda.
 - `telluride-rs` y Slint tienen la versión fija. Para cambiar la primera, sigue «Actualizar el motor de descargas» del README.

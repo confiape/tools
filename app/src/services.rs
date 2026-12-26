@@ -94,6 +94,10 @@ impl Env for Services {
         platform::show_saved(file)
     }
 
+    fn trash(&self, path: &Path) -> Result<(), String> {
+        tools_core::files::trash::send(path)
+    }
+
     #[cfg(target_os = "android")]
     fn can_share(&self) -> bool {
         true

@@ -282,6 +282,7 @@ fn cell_data(cell: &Cell) -> ui::CellData {
         button: (&cell.button).into(),
         has_check: cell.check.is_some(),
         checked: cell.check == Some(true),
+        bar: cell.bar.unwrap_or(-1.0),
     }
 }
 
@@ -437,6 +438,7 @@ fn plain_data(item: &Item, editing: &HashSet<String>) -> ui::ItemData {
         drop_hint: match item.pick {
             Pick::Files { several: true, .. } if item.label.contains(" las ") => " o suéltalas aquí".into(),
             Pick::Files { several: true, .. } => " o suéltalos aquí".into(),
+            Pick::Folder => " o suéltala aquí".into(),
             _ => " o suéltalo aquí".into(),
         },
         empty: item.text.is_empty(),

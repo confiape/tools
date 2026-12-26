@@ -63,8 +63,10 @@ zip = { version = "9", default-features = false, features = ["bzip2", "deflate-f
 libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
-# The one that accesskit_windows has, for Media Foundation.
-windows = { version = "0.62", features = ["Win32_Media_MediaFoundation", "Win32_System_Com_StructuredStorage", "Win32_System_Variant"] }
+# The one that accesskit_windows has, for Media Foundation and the recycle bin.
+windows = { version = "0.62", features = ["Win32_Media_MediaFoundation", "Win32_Storage_FileSystem", "Win32_System_Com_StructuredStorage", "Win32_System_Registry", "Win32_System_Variant", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem"] }
+# The one that windows has, which its macros need by name.
+windows-core = "0.62"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_SystemInformation", "Win32_System_Threading"] }
 
 # The one that telluride-rs has. It has no ready-made bindings for Android, so they are generated.

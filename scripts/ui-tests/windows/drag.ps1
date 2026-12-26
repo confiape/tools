@@ -26,6 +26,15 @@ public class Rights {
   [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessAsUser(IntPtr token, string program, StringBuilder line, IntPtr a, IntPtr b, bool inherit, uint flags, IntPtr environment, string folder, ref Startup startup, out Started started);
   [DllImport("user32")] public static extern bool MoveWindow(IntPtr h, int x, int y, int width, int height, bool paint);
   [DllImport("user32")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32")] static extern bool GetWindowRect(IntPtr h, int[] r);
+  [DllImport("user32")] static extern bool GetCursorPos(int[] r);
+  [DllImport("user32")] static extern IntPtr WindowFromPoint(long p);
+  [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder t, int n);
+  [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr h, out int p);
+  public static string About(IntPtr h) { var r = new int[4]; GetWindowRect(h, r); var t = new StringBuilder(99); GetClassName(h, t, 99); int p; GetWindowThreadProcessId(h, out p); return h + " " + t + " process " + p + " exists " + IsWindow(h) + " visible " + IsWindowVisible(h) + " at " + string.Join(",", r); }
+  public static string UnderMouse() { var r = new int[2]; GetCursorPos(r); return About(WindowFromPoint(((long) r[1] << 32) | (uint) r[0])); }
   static void Need(bool done) { if (!done) throw new Win32Exception(); }
   // Without the group of administrators, and with the integrity that the programs of a user have.
   public static int StartWithout(string line) {
@@ -71,6 +80,8 @@ function Save-Screen([string] $Name) {
 }
 function Check([string] $What, $Value) {
   $script:lines += $(if ($Value) { "ok   $What" } else { "FAIL $What  $(try { Get-Text } catch { '' })"; Save-Screen "fail-$($lines.Count)" })
+  # Now, in case the test does not end.
+  if ($Out) { $lines | Set-Content $Out -Encoding UTF8 }
 }
 function Soon([scriptblock] $Condition, [int] $Seconds = 30) {
   $end = (Get-Date).AddSeconds($Seconds)
@@ -102,7 +113,7 @@ function Start-Drag([string[]] $Files) {
   $cursor::Position = $corner
   Start-Sleep -Milliseconds 200
   [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
-  if (!(Soon { $Shared.State -eq 'dragging' } 5)) { throw "the mouse does not start the drag: state '$($Shared.State)', closed $($Running.IsCompleted), mouse at $($cursor::Position), $($Source.Streams.Error) $($Source.InvocationStateInfo.Reason)" }
+  if (!(Soon { $Shared.State -eq 'dragging' } 5)) { throw "the mouse does not start the drag: state '$($Shared.State)', closed $($Running.IsCompleted), mouse at $($cursor::Position), $($Source.Streams.Error.ReadAll()); $([Rights]::About($Shared.Window)); under the mouse: $([Rights]::UnderMouse())" }
 }
 function Move-Mouse([Drawing.Point] $To) {
   $from = $cursor::Position

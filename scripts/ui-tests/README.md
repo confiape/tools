@@ -116,6 +116,17 @@ portapapeles, abre una imagen en su programa y deja los ajustes como recién ins
 powershell -ExecutionPolicy Bypass -File mini.ps1 -Image sample.png
 ```
 
+`drag.ps1` arrastra archivos con el ratón desde una ventana suya hasta la app y lee en la pantalla qué pasó. No necesita la app
+instalada, y con `-Shots carpeta` guarda capturas:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File drag.ps1 -Clip clip.mp4 -Image sample.png -Program target\debug\tools-slint.exe
+```
+
+Si se lanza como administrador, se vuelve a iniciar sin esos permisos, y la app con ella: con ellos, Windows no deja soltar archivos
+desde el Explorador. Lo comprueba en la app antes de empezar. El trabajo `drag` de `.github/workflows/windows.yml` la ejecuta en cada
+pull request: la sesión de `windows-latest` tiene escritorio, de 1024 × 768, y deja mover el ratón y arrastrar.
+
 `tools.json` sale de `python3 scripts/ui-tests/tools.py`. En una máquina virtual de QEMU con el agente, desde Linux:
 
 ```sh

@@ -9,3 +9,9 @@
 - **Sitio:** se guarda la distancia a la esquina más cercana de su pantalla, así que sirve aunque cambie la resolución. Si esa pantalla
   ya no está, va a la primera.
 - Cerrarla la apaga en «Ajustes». Si era lo último a la vista y no hay bandeja, la app termina.
+- **Llevarla a una pantalla con otra escala cambia su tamaño**, igual que una línea más. Por el tamaño solo no se distinguen, y la
+  miniventana volvía a su sitio anterior dos segundos después de soltarla. Ahora, si con otro tamaño está en otra pantalla y la suya sigue
+  conectada, es que la llevó el usuario. Si la suya ya no está, la movió Windows, y va a la primera.
+- **En Windows, la app dice qué tamaño debe tener al cambiar de escala.** Mientras se arrastra, Windows ya la cambió de tamaño antes de
+  avisar, y la biblioteca de ventanas (winit 0.30.13) la cambiaba otra vez: salía cortada al ir a una escala menor y con un borde vacío al ir
+  a una mayor. Corregirla después de soltarla la dejaría mal mientras se arrastra.

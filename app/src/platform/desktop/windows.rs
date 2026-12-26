@@ -481,10 +481,27 @@ pub fn is_mini_free() -> bool {
     true
 }
 
-/// A small window without a button in the taskbar.
-pub fn prepare_mini(window: &slint::Window) {
-    use slint::winit_030::WinitWindowAccessor;
-    use slint::winit_030::winit::platform::windows::WindowExtWindows;
+/// A small window without a button in the taskbar. `size` is the one that it has to have, in logical pixels.
+pub fn prepare_mini(window: &slint::Window, size: impl Fn() -> Option<(f32, f32)> + 'static) {
+    use slint::winit_030::winit::event::WindowEvent;
+    use slint::winit_030::winit::{dpi::PhysicalSize, platform::windows::WindowExtWindows};
+    use slint::winit_030::{EventResult, WinitWindowAccessor};
+    // While it is dragged to a screen with another scale, Windows changes its size before it tells
+    // so, and the window library changes it again: it would be cut, or have an empty border.
+    window.on_winit_window_event(move |window, event| {
+        if let WindowEvent::ScaleFactorChanged { scale_factor, inner_size_writer } = event {
+            let _ = window.dispatch_event_with_result(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: *scale_factor as f32 });
+            if let Some((width, height)) = size() {
+                // It took the new size with the old scale. No other event comes if it already has the right one,
+                // and it would draw more than what fits.
+                let pixels = |length: f32| (f64::from(length) * scale_factor).round() as u32;
+                let size = slint::PhysicalSize::new(pixels(width), pixels(height));
+                let _ = window.dispatch_event_with_result(slint::platform::WindowEvent::Resized { size: size.to_logical(*scale_factor as f32) });
+                let _ = inner_size_writer.clone().request_inner_size(PhysicalSize::new(size.width, size.height));
+            }
+        }
+        EventResult::Propagate
+    });
     window.with_winit_window(|window| {
         window.set_skip_taskbar(true);
         window.set_undecorated_shadow(true);

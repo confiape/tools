@@ -131,6 +131,18 @@ Si se lanza como administrador, se vuelve a iniciar sin esos permisos, y la app 
 desde el Explorador. Lo comprueba en la app antes de empezar. El trabajo `drag` de `.github/workflows/windows.yml` la ejecuta en los
 pull requests que cambian el código o esa prueba: la sesión de `windows-latest` tiene escritorio, de 1024 × 768, y deja mover el ratón y arrastrar.
 
+`mini-screens.ps1` prueba la miniventana en tres pantallas, a 100, 125 y 150 %: tamaño, arrastrarla de una a otra, abrirla otra vez y
+quitar la pantalla donde está. `screens.ps1` agrega dos pantallas virtuales con un driver firmado y lo deja instalado, así que **solo se
+lanza como administrador en un equipo que se tira después**, nunca en el de alguien:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File mini-screens.ps1 -Program target\debug\tools-slint.exe -Disposable -Shots carpeta
+```
+
+No hay un trabajo fijo que la ejecute. Sirve el equipo `windows-latest` de GitHub Actions, con un workflow temporal en la rama que compile
+con `cargo build --locked -p tools-slint`, la lance y suba la carpeta de capturas; se borra antes del pull request. La prueba tarda unos
+seis minutos, y termina con 1 si algo falla.
+
 `tools.json` sale de `python3 scripts/ui-tests/tools.py`. En una máquina virtual de QEMU con el agente, desde Linux:
 
 ```sh

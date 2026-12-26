@@ -15,9 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: atd-1, build: "", rev: "", image: "android-37.2;google_atd" }
-          - { name: atd-2, build: "", rev: "", image: "android-37.2;google_atd" }
-          - { name: atd-3, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: again-1, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: again-2, build: "", rev: "", image: "android-37.2;google_atd" }
+          - { name: again-3, build: "", rev: "", image: "android-37.2;google_atd" }
     env:
       IMAGE: "system-images;${{ matrix.image }};x86_64"
     steps:

@@ -117,6 +117,12 @@ impl App {
                 }
             }
             Signal::Search { token } => {
+                // KDE does not give a permission with its shortcuts, and without one only a new
+                // window takes the keyboard.
+                if token.is_none() && platform::system_chooses_shortcut() && !self.desktop.is_hidden && !self.desktop.is_focused {
+                    let _ = self.window.hide();
+                    self.desktop.is_hidden = true;
+                }
                 self.show_window(token);
                 if self.overlay != Some(Overlay::Palette) {
                     self.open(Overlay::Palette);
@@ -202,8 +208,10 @@ impl App {
 
     /// Another program or the system can change it.
     pub fn read_autostart(&self) {
-        self.options().set_autostart(autostart::is_on());
-        self.options().set_autostart_note(SharedString::default());
+        let is_on = autostart::is_on();
+        self.options().set_autostart(is_on);
+        let note = if is_on && autostart::is_ignored() { "Este escritorio no suele abrir programas al iniciar. Si Tools no aparece, añade a su configuración que ejecute «tools-slint --hidden»." } else { "" };
+        self.options().set_autostart_note(note.into());
     }
 
     fn set_clipboard(&mut self, on: bool) {

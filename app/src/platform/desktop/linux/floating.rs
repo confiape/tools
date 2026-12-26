@@ -30,7 +30,7 @@ x11rb::atom_manager! {
     Atoms: AtomsCookie {
         CLIPBOARD, TARGETS, WM_PROTOCOLS, WM_DELETE_WINDOW, UTF8_STRING, _MOTIF_WM_HINTS, _NET_WM_NAME, _NET_WM_PID,
         _NET_WM_STATE, _NET_WM_STATE_ABOVE, _NET_WM_STATE_STICKY, _NET_WM_STATE_SKIP_TASKBAR, _NET_WM_STATE_SKIP_PAGER,
-        _NET_WM_DESKTOP, _NET_WM_WINDOW_TYPE, _NET_WM_WINDOW_TYPE_UTILITY, _NET_WM_MOVERESIZE, _NET_WORKAREA,
+        _NET_WM_DESKTOP, _NET_WM_WINDOW_TYPE, _NET_WM_WINDOW_TYPE_UTILITY, _NET_WM_MOVERESIZE, _NET_WORKAREA, _NET_DESKTOP_GEOMETRY,
     }
 }
 
@@ -44,7 +44,9 @@ thread_local! {
 
 /// Before the first window.
 pub fn prepare() -> Result<(), PlatformError> {
-    slint::platform::set_platform(Box::new(Desktop(i_slint_backend_winit::Backend::new()?))).map_err(|error| PlatformError::Other(error.to_string()))
+    slint::platform::set_platform(Box::new(Desktop(i_slint_backend_winit::Backend::new()?))).map_err(|error| PlatformError::Other(error.to_string()))?;
+    // Desktops look for the icon and the name with it.
+    slint::set_xdg_app_id(super::APPLICATION)
 }
 
 /// Creates a window that floats, or a normal one without an X server.
@@ -396,6 +398,13 @@ impl Floating {
         Ok(())
     }
 
+    /// Whether the desktop took note that it goes over the others. Sway and labwc do not.
+    fn keeps_above(&self) -> Result<bool, Box<dyn std::error::Error>> {
+        let Some(id) = self.id.get().filter(|_| self.is_above.get()) else { return Ok(true) };
+        let states = self.connection.get_property(false, id, self.atoms._NET_WM_STATE, AtomEnum::ATOM, 0, 32)?.reply()?;
+        Ok(states.value32().is_some_and(|mut states| states.any(|state| state == self.atoms._NET_WM_STATE_ABOVE)))
+    }
+
     /// The parts of the screens that windows can use.
     fn areas(&self) -> Result<Vec<Area>, Box<dyn std::error::Error>> {
         let monitors = self.connection.randr_get_monitors(self.root, true)?.reply()?.monitors;
@@ -403,10 +412,17 @@ impl Floating {
         // The one of the user first.
         areas.sort_by_key(|area| area.0);
         let mut areas: Vec<Area> = areas.into_iter().map(|area| area.1).collect();
-        let work = self.connection.get_property(false, self.root, self.atoms._NET_WORKAREA, AtomEnum::CARDINAL, 0, 4)?.reply()?;
+        let numbers = |property, count| -> Result<Vec<u32>, Box<dyn std::error::Error>> {
+            let answer = self.connection.get_property(false, self.root, property, AtomEnum::CARDINAL, 0, count)?.reply()?;
+            Ok(answer.value32().map(Iterator::collect).unwrap_or_default())
+        };
         // A single one for all the screens, so it only tells the edges of the desktop.
-        if let Some(&[x, y, width, height]) = work.value32().map(Iterator::collect::<Vec<_>>).as_deref() {
-            let work = Area { x: x as i32, y: y as i32, width: width as i32, height: height as i32 };
+        if let &[x, y, width, height] = &*numbers(self.atoms._NET_WORKAREA, 4)? {
+            // KDE tells both without the scale that its X programs have to apply.
+            let whole = self.connection.get_geometry(self.root)?.reply()?.width;
+            let scale = numbers(self.atoms._NET_DESKTOP_GEOMETRY, 2)?.first().map_or(1.0, |&told| (f64::from(whole) / f64::from(told.max(1))).max(1.0));
+            let [x, y, width, height] = [x, y, width, height].map(|length| (f64::from(length) * scale) as i32);
+            let work = Area { x, y, width, height };
             for area in &mut areas {
                 *area = area.common(work).unwrap_or(*area);
             }
@@ -459,6 +475,10 @@ pub fn prepare_window(_window: &Window, _size: impl Fn() -> Option<(f32, f32)> +
 /// False when it has to be copied in the usual way.
 pub fn copy(text: &str) -> bool {
     current().is_some_and(|window| window.copy(text).is_ok())
+}
+
+pub fn keeps_above() -> bool {
+    current().is_none_or(|window| window.keeps_above().unwrap_or(true))
 }
 
 pub fn screens() -> Vec<Area> {

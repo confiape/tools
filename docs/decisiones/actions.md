@@ -9,3 +9,4 @@
 - **`windows` y `transfer` usan `paths`** porque no son obligatorios. Si alguno pasa a serlo, tiene que cambiar a lo mismo que `ci`.
 - **Solo `main` guarda cachés**, y los demás las leen. GitHub da 10 GB y borra las más antiguas, y las de un pull request solo las lee él mismo.
   A cambio, un pull request que cambia las bibliotecas las compila en cada push.
+

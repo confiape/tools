@@ -154,9 +154,15 @@ try:
     linux.wait_text("Texto recibido")
     android.wait_text("Enviado. Ya")
     print("ok: text to Linux")
+except Exception:
+    # The error only has the screen of one of the two.
+    print("Linux:", linux.text() if linux.app and linux.app.poll() is None else "closed", "\nAndroid:", android.text() or "closed")
+    linux.shot("linux")
+    android.shot(linux.ROOT + "/shots/android.png")
+    raise
 finally:
     android.shell("rm -f /sdcard/Download/prueba-*")
-    if linux.app.poll() is None:
+    if linux.app and linux.app.poll() is None:
         linux.stop()
     for relay in relays:
         relay.kill()

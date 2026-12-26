@@ -1,0 +1,176 @@
+# "Enviar entre dispositivos" between the Linux app and the one in an Android emulator.
+name: transfer
+
+# It builds two apps and starts an emulator, too much for every push. So it runs:
+# - in the pull requests that change the sending, the Android part or the test itself,
+# - every Monday on main, for what breaks it from elsewhere (Slint, the window, the runners),
+# - and by hand, for any branch.
+# It must not be a required check: with paths, the pull requests that do not run it would wait forever.
+on:
+  push: # TEMPORARY
+    branches: [issue-8]
+  pull_request:
+    paths:
+      - .github/workflows/transfer.yml
+      - android/**
+      - app/src/inspect.rs
+      - app/src/platform/android.rs
+      - core/src/net/send/**
+      - core/src/tools/net_panel.rs
+      - core/src/tools/send_files.rs
+      - scripts/android*.sh
+      - scripts/ui-tests/*
+      - scripts/ui-tests/android/driver.py
+      - scripts/ui-tests/android/emulator.sh
+      - scripts/ui-tests/linux/driver.py
+      - scripts/ui-tests/linux/drag.py
+      - scripts/ui-tests/linux/fakes.py
+      - scripts/ui-tests/linux/session.sh
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: transfer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK_VERSION: "30.0.16248370"
+  # The Android that asks for permission to use the local network.
+  IMAGE: "system-images;android-37.0;google_apis_playstore_ps16k;x86_64"
+
+jobs:
+  # As in ci.yml, the debug build is enough.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config libfontconfig-dev
+      - run: rustup toolchain install
+      # The same build as `smoke` in ci.yml, so it reads that cache and does not keep another.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: smoke
+          save-if: false
+      - run: cargo build --locked -p tools-slint
+      - uses: actions/upload-artifact@v7
+        with:
+          name: transfer-linux
+          if-no-files-found: error
+          retention-days: 3
+          path: target/debug/tools-slint
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install the Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "ndk;$NDK_VERSION" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          export TOOLS_JAVA_HOME="$JAVA_HOME"
+          INSPECT=1 scripts/android.sh x86_64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: transfer-android
+          if-no-files-found: error
+          # This APK is only for the test: it lets other apps read its screen.
+          retention-days: 3
+          path: target/android/*-inspect.apk
+
+  transfer:
+    needs: [linux, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap \
+            xvfb dbus-x11 at-spi2-core python3-gi python3-pil gir1.2-atspi-2.0 gir1.2-gtk-3.0 \
+            libxtst6 libxkbcommon-x11-0 libxcursor1 libxi6 libx11-xcb1 fonts-dejavu-core
+      - name: Allow KVM, and bwrap without a network
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm --settle
+          # Ubuntu 24.04 denies it to programs without an AppArmor profile. Only this runner changes.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-net --dev-bind / / true
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: transfer-*
+          path: apps
+          merge-multiple: true
+      - name: Create the emulator
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$tools/sdkmanager" --licenses > /dev/null || true
+          "$tools/sdkmanager" platform-tools emulator "$IMAGE" > /dev/null
+          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          "$tools/avdmanager" create avd --name tools_test --package "$IMAGE" --device pixel_6 < /dev/null
+          printf '%s\n' hw.ramSize=4096M hw.cpu.ncore=4 disk.dataPartition.size=6G >> "$ANDROID_AVD_HOME/tools_test.avd/config.ini"
+          df -h / | tail -1
+      - name: Start the emulator and install the app
+        timeout-minutes: 10
+        run: |
+          scripts/ui-tests/android/emulator.sh start
+          "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 install -r apps/*-inspect.apk
+          chmod +x apps/tools-slint
+          echo "PROGRAM=$PWD/apps/tools-slint" >> "$GITHUB_ENV"
+          # The Python of the system, which is the one that has gi.
+          echo "/usr/bin" >> "$GITHUB_PATH"
+      # Each one with its display has its own folder, so it starts clean and keeps its logs.
+      - name: Files and text, both ways
+        id: whole
+        timeout-minutes: 10
+        run: DISPLAY_NUMBER=78 scripts/ui-tests/transfer.sh
+      - name: Cut in the middle
+        if: ${{ !cancelled() && steps.whole.outcome != 'skipped' }}
+        timeout-minutes: 10
+        run: DISPLAY_NUMBER=79 CUT=5000000 scripts/ui-tests/transfer.sh
+      - name: The sender closes
+        if: ${{ !cancelled() && steps.whole.outcome != 'skipped' }}
+        timeout-minutes: 10
+        run: DISPLAY_NUMBER=80 CLOSE=sender scripts/ui-tests/transfer.sh
+      - name: The receiver closes
+        if: ${{ !cancelled() && steps.whole.outcome != 'skipped' }}
+        timeout-minutes: 10
+        run: DISPLAY_NUMBER=81 CLOSE=receiver scripts/ui-tests/transfer.sh
+      - name: Collect the logs
+        if: ${{ failure() || cancelled() }}
+        timeout-minutes: 2
+        run: |
+          mkdir -p logs
+          timeout 60 "$ANDROID_HOME/platform-tools/adb" -s emulator-5580 logcat -d > logs/logcat.txt || true
+          cp /tmp/tools-slint-emulator-5580.log logs/emulator.txt || true
+          for from in /tmp/tools-slint-ui-*/*/; do
+            to="logs/$(basename "$from")"
+            mkdir -p "$to"
+            cp -r "$from"/{app.txt,errors.txt,shots} "$to" || true
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() || cancelled() }}
+        with:
+          name: transfer-logs
+          retention-days: 14
+          path: logs

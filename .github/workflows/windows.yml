@@ -1,4 +1,4 @@
-# TEMPORARY triggers and jobs, to learn what the runner allows.
+# TEMPORARY triggers, to learn what the runner allows.
 name: windows
 
 on:
@@ -7,30 +7,28 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  build:
+  drag:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-      - run: cargo build --locked -p tools-slint
-      - uses: actions/upload-artifact@v7
+      - uses: actions/download-artifact@v7
         with:
           name: tools-slint-debug
-          path: target/debug/tools-slint.exe
-
-  probe:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
+          path: target/debug
+          run-id: 51898591003
+          github-token: ${{ github.token }}
       - shell: powershell
-        run: ./probe.ps1
+        run: |
+          (Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System).EnableLUA
+          whoami /groups | Select-String 'Mandatory'
+          (Get-Process explorer -ErrorAction SilentlyContinue).Count
+          scripts/ui-tests/windows/drag.ps1 -Clip core/data/test/clip.mp4 -Image core/data/ocr/sample.png -Program target/debug/tools-slint.exe -Shots shots
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: probe
-          path: probe.png
+          name: shots
+          path: shots

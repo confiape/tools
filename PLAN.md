@@ -50,7 +50,7 @@ scripts/   compilar para cada sistema.
   el suyo de herramientas, por parecido de nombre.
 - **En labwc** pasa lo mismo con el atajo y el inicio, otras ventanas tapan la miniventana, y lo que se copia en ella no llega a los
   programas de Wayland.
-- **En Wayland**, abrir Tools otra vez desde una terminal no trae al frente la ventana que ya estaba a la vista: lo decide el escritorio.
+- **En KDE, Sway y labwc**, abrir Tools otra vez desde una terminal no trae al frente la ventana que ya estaba a la vista: lo decide el escritorio.
 - **Otros escritorios de Wayland**, como COSMIC o Hyprland, están sin probar. Si no dejan mirar el portapapeles, falta la sugerencia.
 - **En Android**, un texto compartido lo limita el sistema a alrededor de 1 MB. Los archivos de una app que no da permiso no se abren.
 - La cuarta herramienta que se abre desde fuera cierra la más antigua de las que esperaban, con su trabajo.

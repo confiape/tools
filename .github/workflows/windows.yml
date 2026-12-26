@@ -1,0 +1,32 @@
+name: windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Drops files on the real app. The debug build is enough, and much faster to compile.
+  drag:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked -p tools-slint
+      - shell: powershell
+        run: scripts/ui-tests/windows/drag.ps1 -Clip core/data/test/clip.mp4 -Image core/data/ocr/sample.png -Program target/debug/tools-slint.exe -Shots shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: drag-shots
+          path: shots
+          if-no-files-found: ignore

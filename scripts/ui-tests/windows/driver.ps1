@@ -18,6 +18,8 @@ if (!$Program) { $Program = "$env:LOCALAPPDATA\Programs\Tools Slint\tools-slint.
 function Start-App([string[]] $Arguments) {
   $options = @{ FilePath = $Program; PassThru = $true }
   if ($Arguments) { $options.ArgumentList = $Arguments }
+  # A debug build opens a console, which covers other windows.
+  if ($NoConsole) { $options.NoNewWindow = $true }
   $script:App = Start-Process @options
   $end = (Get-Date).AddSeconds(20)
   do { Start-Sleep -Milliseconds 50; $script:Window = [Native]::FindWindow('Window Class', 'Tools Slint') } while ($Window -eq 0 -and (Get-Date) -lt $end)

@@ -50,6 +50,13 @@ impl Place {
         Some(Self { screen: Some((screen.x, screen.y)), is_right, is_bottom, x: if is_right { right } else { left }, y: if is_bottom { bottom } else { top } })
     }
 
+    /// Its new place if it was taken to another screen. None on its own one, or if that is gone.
+    pub fn moved(self, window: Area, screens: &[Area]) -> Option<Self> {
+        let own = self.screen.or_else(|| screens.first().map(|screen| (screen.x, screen.y)))?;
+        let is_there = screens.iter().any(|screen| (screen.x, screen.y) == own);
+        Self::of(window, screens).filter(|place| is_there && place.screen != Some(own))
+    }
+
     /// Always inside a screen, the first one if its own is gone.
     pub fn find(self, width: i32, height: i32, screens: &[Area]) -> Option<(i32, i32)> {
         let screen = screens.iter().find(|screen| self.screen == Some((screen.x, screen.y))).or(screens.first())?;
@@ -113,6 +120,30 @@ mod tests {
         assert_eq!(half.find(200, 100, &SCREENS), Some((0, 40)));
         assert_eq!(Place::default().find(200, 900, &[area(0, 0, 100, 100)]), Some((0, 0)));
         assert_eq!(Place::of(area(9000, 9000, 200, 100), &SCREENS), None);
+    }
+
+    #[test]
+    fn follows_the_user_to_another_screen() {
+        // It is larger there, since that screen has another scale.
+        let place = Place::of(area(1700, 900, 246, 200), &SCREENS).unwrap();
+        let there = area(2100, 300, 308, 250);
+        let moved = place.moved(there, &SCREENS).unwrap();
+        assert_eq!(moved.find(308, 250, &SCREENS), Some((2100, 300)));
+        assert_eq!(Place::default().moved(there, &SCREENS), Some(moved));
+        // Its own screen has another scale now, or is gone and the desktop moved the window.
+        assert_eq!(place.moved(area(1600, 850, 308, 250), &SCREENS), None);
+        assert_eq!(moved.moved(area(900, 300, 246, 200), &SCREENS[..1]), None);
+        assert_eq!(moved.find(246, 200, &SCREENS[..1]), Some((180, 330)));
+    }
+
+    #[test]
+    fn works_to_the_left_of_the_first_screen() {
+        let screens = [area(0, 0, 1920, 1032), area(-2560, 0, 2560, 1392)];
+        let place = Place::of(area(-1900, 800, 369, 300), &screens).unwrap();
+        assert_eq!(place.find(369, 300, &screens), Some((-1900, 800)));
+        assert_eq!(Place::parse(&place.text()), Some(place));
+        let (x, y) = place.find(246, 200, &screens[..1]).unwrap();
+        assert!(x >= 0 && y >= 0 && x + 246 <= 1920 && y + 200 <= 1032);
     }
 
     #[test]

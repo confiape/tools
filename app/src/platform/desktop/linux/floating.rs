@@ -469,8 +469,8 @@ pub fn is_free() -> bool {
     current().is_some()
 }
 
-/// It is ready since it was made.
-pub fn prepare_window(_window: &Window) {}
+/// It is ready since it was made, and has the same scale on all the screens.
+pub fn prepare_window(_window: &Window, _size: impl Fn() -> Option<(f32, f32)> + 'static) {}
 
 /// False when it has to be copied in the usual way.
 pub fn copy(text: &str) -> bool {

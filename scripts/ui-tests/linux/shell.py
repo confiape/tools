@@ -1,4 +1,5 @@
-"""What the scripts for a real GNOME on Wayland share. For those that gnome.sh runs."""
+"""What the scripts for real desktops on Wayland share. The mouse and the keyboard are those
+of GNOME, for the scripts that gnome.sh runs, or with INPUT=uinput the ones of uinput.py."""
 import driver
 from driver import *
 
@@ -24,8 +25,10 @@ def call(name, path, interface, method, arguments=None):
 
 
 REMOTE = "org.gnome.Mutter.RemoteDesktop"
-keyboard = call(REMOTE, "/org/gnome/Mutter/RemoteDesktop", REMOTE, "CreateSession")[0]
-call(REMOTE, keyboard, REMOTE + ".Session", "Start")
+IS_GNOME = os.environ.get("INPUT") != "uinput"
+if IS_GNOME:
+    keyboard = call(REMOTE, "/org/gnome/Mutter/RemoteDesktop", REMOTE, "CreateSession")[0]
+    call(REMOTE, keyboard, REMOTE + ".Session", "Start")
 CONTROL, SHIFT, ALT, SPACE, ESCAPE, F4 = 0xFFE3, 0xFFE1, 0xFFE9, 0x20, 0xFF1B, 0xFFC1
 
 
@@ -110,3 +113,7 @@ def slide(x, y):
 def mouse(is_down):
     call(REMOTE, keyboard, REMOTE + ".Session", "NotifyPointerButton", GLib.Variant("(ib)", (0x110, is_down)))
     time.sleep(0.15)
+
+
+if not IS_GNOME:
+    from uinput import mouse, move, press, slide

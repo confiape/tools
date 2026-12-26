@@ -11,19 +11,18 @@ use futures_lite::{FutureExt, StreamExt};
 use zbus::zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Value};
 use zbus::{Connection, MatchRule, Message, MessageStream, Result, message::Type};
 
+use super::APPLICATION;
 use crate::platform::signal::{self, Shortcut, Signal};
 
 const NAME: &str = "org.freedesktop.portal.Desktop";
 const PATH: &str = "/org/freedesktop/portal/desktop";
 const SHORTCUTS: &str = "org.freedesktop.portal.GlobalShortcuts";
 const ID: &str = "open";
-/// Name of packaging/tools-slint.desktop, which tells the system who asks.
-const APPLICATION: &str = "tools-slint";
 
 type Options<'a> = HashMap<&'a str, Value<'a>>;
 type Shortcuts = Vec<(String, HashMap<String, OwnedValue>)>;
 
-const UNSUPPORTED: &str = "Este escritorio no ofrece atajos globales.";
+const UNSUPPORTED: &str = "Este escritorio no ofrece atajos globales. En su configuración puedes crear uno que ejecute «tools-slint».";
 const NO_KEYS: &str = "El sistema no asignó ninguna tecla. Puedes ponerla en su configuración de atajos de teclado o de aplicaciones.";
 
 fn report(shortcut: Shortcut) {

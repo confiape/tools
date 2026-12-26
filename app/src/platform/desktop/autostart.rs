@@ -4,7 +4,7 @@
 /// Argument that starts the application in the tray.
 pub const HIDDEN: &str = "--hidden";
 
-pub use imp::{is_on, set};
+pub use imp::{is_ignored, is_on, set};
 
 /// `~/.config/autostart`, of the XDG specification.
 #[cfg(not(windows))]
@@ -40,6 +40,11 @@ mod imp {
         // Only goes away if nothing else is there.
         let _ = std::fs::remove_dir(folder);
         Ok(())
+    }
+
+    /// Whether the desktop leaves this to the user, as Sway and others made with its library.
+    pub fn is_ignored() -> bool {
+        std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|names| names.split(':').any(|name| matches!(name, "sway" | "wlroots")))
     }
 
     fn entry(program: &str) -> String {
@@ -92,6 +97,10 @@ mod imp {
             // An odd number is that it is turned off.
             !(known && size > 0 && state[0] % 2 == 1)
         }
+    }
+
+    pub fn is_ignored() -> bool {
+        false
     }
 
     pub fn set(on: bool) -> io::Result<()> {

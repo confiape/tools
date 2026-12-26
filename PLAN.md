@@ -43,8 +43,15 @@ scripts/   compilar para cada sistema.
 - **Listas en Android:** con muchas peticiones seguidas YouTube puede pedir una comprobación. La lista se detiene y lo dice.
 - Si el sistema mata la app en medio de un trabajo, lo que quedó a medias se borra al volver a abrirla.
 - SoundCloud no da el nombre de algunas canciones de una lista: salen como «Sin título», y se guardan con su nombre.
-- **Fuera de GNOME** no se probó la integración con otros escritorios de Wayland. Ahí puede faltar la sugerencia del portapapeles,
-  si el escritorio no lo comparte con los programas de X11 mientras una ventana de Wayland tiene el teclado.
+- **En Sway** no hay atajos globales ni inicio con el sistema: hay que ponerlos en su configuración, y «Ajustes» lo dice. La miniventana
+  sale en el centro, solo en su espacio de trabajo, y otra ventana flotante puede taparla. Su barra no muestra el menú del icono: para
+  terminar la app, desactiva la bandeja y cierra la ventana.
+- **En KDE** con varios escritorios virtuales, la miniventana se queda en el que estaba al abrirla. El lanzador y la barra muestran otro icono:
+  el suyo de herramientas, por parecido de nombre.
+- **En labwc** pasa lo mismo con el atajo y el inicio, otras ventanas tapan la miniventana, y lo que se copia en ella no llega a los
+  programas de Wayland.
+- **En KDE, Sway y labwc**, abrir Tools otra vez desde una terminal no trae al frente la ventana que ya estaba a la vista: lo decide el escritorio.
+- **Otros escritorios de Wayland**, como COSMIC o Hyprland, están sin probar. Si no dejan mirar el portapapeles, falta la sugerencia.
 - **En Android**, un texto compartido lo limita el sistema a alrededor de 1 MB. Los archivos de una app que no da permiso no se abren.
 - La cuarta herramienta que se abre desde fuera cierra la más antigua de las que esperaban, con su trabajo.
 - **Enviar entre dispositivos** no reanuda lo que se corta, y hace falta que los dos estén en la misma red. Las redes de invitados

@@ -60,6 +60,24 @@ No inicies otro GNOME en el mismo equipo, ni siquiera aislado con `bwrap`: servi
 todos los procesos y se pasan a esa, dejando la del usuario.
 Con `session.sh` también puede pasar, por un momento: si alguien usa el equipo por RustDesk, no lances estas pruebas.
 
+### En KDE, Sway y otros de Wayland
+
+`wayland.py` prueba el portapapeles, la ventana única, el atajo, la bandeja y la miniventana dentro de una sesión de ese escritorio, en una
+máquina virtual: `uinput.py` crea un ratón y un teclado, y no funciona fuera de una. Se probó con la imagen de nube de Ubuntu 26.04, que tiene
+los paquetes `plasma-desktop`, `sddm`, `sway` y `labwc`, en QEMU con `-display none -vga none -device virtio-vga`. La orden `screendump` de QMP da las capturas.
+
+En la máquina, con la app instalada como la deja su paquete, compilada con `--features inspect`, y estos archivos en una carpeta:
+
+```sh
+sudo chmod 666 /dev/uinput
+mkdir -p ~/ui
+systemd-run --user --wait --pipe --working-directory="$PWD" -E INPUT=uinput -E UI_ROOT="$HOME/ui" -E UI_WIDTH=1280 -E UI_HEIGHT=800 \
+  -E PROGRAM=/usr/bin/tools-slint -E TRAY=952,777 python3 wayland.py        # o solo «main» o «small»
+```
+
+`TRAY` es el sitio del icono en la bandeja, que se ve en una captura. Lo que el escritorio no permite cuenta como bueno si la app lo explica.
+El inicio con el sistema se comprueba a mano, cerrando la sesión.
+
 ## Android
 
 Slint no publica su pantalla a Android, así que hace falta un APK con `INSPECT=1`, que la cuenta por un socket local

@@ -2,8 +2,10 @@
 //! global shortcut over D-Bus, and what X11 and Wayland do apart.
 
 use std::collections::HashMap;
+use std::os::fd::RawFd;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use async_channel::{Receiver, Sender, bounded};
 use zbus::blocking::Connection;
@@ -18,6 +20,8 @@ mod tray;
 mod wayland;
 mod x11;
 
+/// Name of packaging/tools-slint.desktop, which tells the system who this is.
+const APPLICATION: &str = "tools-slint";
 /// Only programs of the same user reach the session bus.
 const NAME: &str = "com.warren.tools.slint";
 const PATH: &str = "/com/warren/tools/slint";
@@ -30,7 +34,7 @@ static BUS: OnceLock<Option<Connection>> = OnceLock::new();
 
 fn bus() -> Option<&'static Connection> {
     BUS.get_or_init(|| {
-        let builder = zbus::blocking::connection::Builder::session().and_then(|builder| builder.method_timeout(std::time::Duration::from_secs(5)).serve_at(PATH, Instance));
+        let builder = zbus::blocking::connection::Builder::session().and_then(|builder| builder.method_timeout(Duration::from_secs(5)).serve_at(PATH, Instance));
         builder.and_then(|builder| builder.build()).inspect_err(|error| eprintln!("tools-slint: no session bus: {error}")).ok()
     })
     .as_ref()
@@ -142,7 +146,7 @@ static SHORTCUT: Mutex<Service> = Mutex::new(Service::new());
 
 /// Shows or removes the icon. [`Signal::Tray`] tells when it is there, and that it is
 /// not after waiting `patience` for the desktop.
-pub fn set_tray(on: bool, patience: std::time::Duration) {
+pub fn set_tray(on: bool, patience: Duration) {
     let mut tray = TRAY.lock().unwrap_or_else(PoisonError::into_inner);
     if !on {
         tray.stop();
@@ -188,17 +192,41 @@ pub fn set_shortcut(choice: Option<usize>) {
 
 /// The start of the text in the clipboard, up to about `limit` bytes. It is
 /// read in another thread, so a program that does not answer stops nothing.
-/// On Wayland too it asks through X11, which the desktops keep for old programs: there each
-/// program has a single place to receive the clipboard, and the window library uses it to paste.
 pub fn peek_clipboard(limit: usize, deliver: impl FnOnce(Option<String>) + Send + 'static) {
-    super::in_big_thread(move || deliver(x11::peek_clipboard(limit)));
+    super::in_big_thread(move || {
+        let start = read_clipboard(&["text/plain;charset=utf-8", "UTF8_STRING"], limit + 4, Duration::from_secs(2));
+        deliver(start.and_then(|mut start| {
+            start.truncate(limit + 4);
+            whole_letters(start)
+        }));
+    });
+}
+
+/// On Wayland it uses what the desktop has for clipboard managers. Without it, as on GNOME, it
+/// asks through X11, which the desktops keep for old programs: there each program has a single
+/// place to receive the clipboard, and the window library uses it to paste.
+fn read_clipboard(formats: &[&str], limit: usize, time: Duration) -> Option<Vec<u8>> {
+    if is_wayland()
+        && let Ok(content) = wayland::read_clipboard(formats, limit, time)
+    {
+        return content;
+    }
+    x11::read_clipboard(formats, limit, time)
+}
+
+/// Waits until one of them has something to read. False when the time is over.
+fn wait(descriptors: &[RawFd], limit: Option<Instant>) -> bool {
+    let mut polls: Vec<libc::pollfd> = descriptors.iter().map(|&fd| libc::pollfd { fd, events: libc::POLLIN, revents: 0 }).collect();
+    let time = limit.map_or(-1, |limit| limit.saturating_duration_since(Instant::now()).as_millis() as i32);
+    // SAFETY: the pointer and the length are of the same list.
+    unsafe { libc::poll(polls.as_mut_ptr(), polls.len() as libc::nfds_t, time) > 0 }
 }
 
 /// The image in the clipboard, as the content of a file.
 pub fn clipboard_image() -> Option<Vec<u8>> {
     // Some programs make the PNG now, which takes a while with a large one.
     let formats = ["image/png", "image/jpeg", "image/webp", "image/bmp", "image/tiff"];
-    x11::read_clipboard(&formats, super::MAX_CLIPBOARD_IMAGE, std::time::Duration::from_secs(5)).filter(|image| !image.is_empty() && image.len() < super::MAX_CLIPBOARD_IMAGE)
+    read_clipboard(&formats, super::MAX_CLIPBOARD_IMAGE, Duration::from_secs(5)).filter(|image| !image.is_empty() && image.len() < super::MAX_CLIPBOARD_IMAGE)
 }
 
 /// Turns the start of a text into a valid one.

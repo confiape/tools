@@ -34,6 +34,18 @@ def make(name, size):
     return path
 
 
+def receive_on_android():
+    # It would ask for it over the question of the transfer. The one of the local network is answered below.
+    android.shell(f"pm grant {android.PACKAGE} android.permission.POST_NOTIFICATIONS")
+    android.start()
+    android.open_tool(TOOL)
+    android.tap("Recibir", "radiobutton")
+    android.tap("Recibir", "button")
+    time.sleep(1.5)
+    if "pide permiso" in android.text():
+        android.system_tap("Allow", "ALLOW", "Permitir")
+
+
 def received():
     """Files in the cache of the Linux app, and what it saved."""
     found = [os.path.join(at, name) for folder in ("/.cache/tools-slint/received", "/Descargas") for at, _, names in os.walk(linux.HOME + folder) for name in names]
@@ -48,11 +60,7 @@ def close_halfway():
     open(settings, "w").close()
     android.shell("rm -f /sdcard/Download/prueba-*")
     if CLOSE == "sender":
-        android.start()
-        android.open_tool(TOOL)
-        android.tap("Recibir", "radiobutton")
-        android.tap("Recibir", "button")
-        time.sleep(1.5)
+        receive_on_android()
         linux.start("send-files")
         linux.drop(big)
         linux.fill("Dirección", "127.0.0.1:50001")
@@ -101,13 +109,7 @@ try:
         sys.exit()
     files = [make("prueba-a.bin", 20_000_000), make("prueba-b.txt", 0)]
     android.shell("rm -f /sdcard/Download/prueba-*")
-    android.start()
-    android.open_tool(TOOL)
-    android.tap("Recibir", "radiobutton")
-    android.tap("Recibir", "button")
-    time.sleep(1.5)
-    if "pide permiso" in android.text():
-        android.system_tap("Allow", "Permitir")
+    receive_on_android()
     os.makedirs(linux.HOME + "/.config/tools-slint", exist_ok=True)
     with open(linux.HOME + "/.config/tools-slint/settings", "w") as settings:
         settings.write("tray=on\nshortcut=off\n")
@@ -154,9 +156,14 @@ try:
     linux.wait_text("Texto recibido")
     android.wait_text("Enviado. Ya")
     print("ok: text to Linux")
+except Exception:
+    # The error only has the screen of one of the two.
+    print("Linux:", linux.text() if linux.app and linux.app.poll() is None else "closed", "\nAndroid:", android.text() or "closed")
+    linux.shot("linux")
+    raise
 finally:
     android.shell("rm -f /sdcard/Download/prueba-*")
-    if linux.app.poll() is None:
+    if linux.app and linux.app.poll() is None:
         linux.stop()
     for relay in relays:
         relay.kill()

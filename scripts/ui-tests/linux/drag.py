@@ -1,4 +1,5 @@
-"""Small window whose content is some files, to drop them on the app. Usage: drag.py X Y FILE..."""
+"""Small window whose content is some files, to drop them on the app. Usage: drag.py X Y FILE...
+Says "ready" when it is on the screen."""
 import pathlib
 import sys
 
@@ -18,5 +19,6 @@ box.drag_source_add_uri_targets()
 uris = [pathlib.Path(file).absolute().as_uri() for file in sys.argv[3:]]
 box.connect("drag-data-get", lambda _box, _context, data, _info, _time: data.set_uris(uris))
 window.move(int(sys.argv[1]), int(sys.argv[2]))
+window.connect("map-event", lambda *_: print("ready", flush=True))
 window.show_all()
 Gtk.main()

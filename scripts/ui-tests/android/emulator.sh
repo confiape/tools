@@ -11,6 +11,8 @@ if [ "${1:-}" = stop ]; then
   rm -f "$pid"
   exit
 fi
+# It creates the key of adb if there is none: the emulator only trusts the one that exists when it starts.
+"${adb[0]}" start-server
 nohup "$ANDROID_HOME/emulator/emulator" -avd "${AVD:-tools_test}" -port "$port" -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect > "${pid%.pid}.log" 2>&1 &
 echo $! > "$pid"

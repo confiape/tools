@@ -278,8 +278,8 @@ def fill(name, text):
 
 def drop(*files):
     """Drops files on the place for them that the tool has."""
-    source = subprocess.Popen([sys.executable, HERE + "/drag.py", str(WIDTH - 60), "0", *files], env={**os.environ, "GDK_BACKEND": "x11"})
-    time.sleep(0.8)
+    source = subprocess.Popen([sys.executable, HERE + "/drag.py", str(WIDTH - 60), "0", *files], stdout=subprocess.PIPE, env={**os.environ, "GDK_BACKEND": "x11"})
+    assert source.stdout.readline(), "drag.py ended"  # It is on the screen.
     zone = next(node for node in nodes() if "suélta" in name_of(node))
     x, y, width, height = box(zone)
     move(WIDTH - 30, 20)

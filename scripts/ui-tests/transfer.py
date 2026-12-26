@@ -35,6 +35,8 @@ def make(name, size):
 
 
 def receive_on_android():
+    # It would ask for it over the question of the transfer. The one of the local network is answered below.
+    android.shell(f"pm grant {android.PACKAGE} android.permission.POST_NOTIFICATIONS")
     android.start()
     android.open_tool(TOOL)
     android.tap("Recibir", "radiobutton")

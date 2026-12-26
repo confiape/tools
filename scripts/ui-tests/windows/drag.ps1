@@ -25,6 +25,7 @@ public class Rights {
   [DllImport("advapi32")] static extern IntPtr GetSidSubAuthority(IntPtr sid, uint at);
   [DllImport("advapi32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessAsUser(IntPtr token, string program, StringBuilder line, IntPtr a, IntPtr b, bool inherit, uint flags, IntPtr environment, string folder, ref Startup startup, out Started started);
   [DllImport("user32")] public static extern bool MoveWindow(IntPtr h, int x, int y, int width, int height, bool paint);
+  [DllImport("user32")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   static void Need(bool done) { if (!done) throw new Win32Exception(); }
   // Without the group of administrators, and with the integrity that the programs of a user have.
   public static int StartWithout(string line) {
@@ -88,7 +89,7 @@ $sourceBody = {
     $form.DoDragDrop((New-Object Windows.Forms.DataObject ([Windows.Forms.DataFormats]::FileDrop), $Files), 'Copy') | Out-Null
     $Shared.State = 'ended'
   })
-  $form.Add_Shown({ $Shared.Form = $form; $Shared.State = 'ready' })
+  $form.Add_Shown({ $Shared.Window = $form.Handle; $Shared.State = 'ready' })
   [Windows.Forms.Application]::Run($form)
 }
 function Start-Drag([string[]] $Files) {
@@ -114,7 +115,7 @@ function Move-Mouse([Drawing.Point] $To) {
 function Stop-Drag {
   [Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
   $ended = Soon { $Shared.State -eq 'ended' } 5
-  $Shared.Form.BeginInvoke([Action] $Shared.Form.Close) | Out-Null
+  [Rights]::PostMessage($Shared.Window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
   $Running.AsyncWaitHandle.WaitOne(5000) | Out-Null
   $Source.Runspace.Dispose(); $Source.Dispose()
   if (!$ended) { throw 'the drag does not end' }

@@ -53,6 +53,8 @@ class MainActivity : NativeActivity() {
   /** The surface is black until Rust draws, so the start screen of the system stays until then. */
   override fun onCreate(state: Bundle?) {
     super.onCreate(state)
+    // Android 7 can only create it in this thread, and Rust copies from another one. Then it is kept.
+    getSystemService(ClipboardManager::class.java)
     val observer = window.decorView.viewTreeObserver
     observer.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {

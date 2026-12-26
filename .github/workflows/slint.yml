@@ -20,7 +20,7 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y build-essential cmake pkg-config libfontconfig-dev
-      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -39,7 +39,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install stable --profile minimal
+      - run: rustup toolchain install
       - run: choco install nsis --no-progress -y
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
@@ -68,9 +68,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "ndk;$NDK_VERSION"
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
-      - run: |
-          rustup toolchain install stable --profile minimal
-          rustup target add aarch64-linux-android
+      - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       # Each run has its own debug key, so an APK does not install over the one of another run.
       - run: |

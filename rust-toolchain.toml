@@ -1,0 +1,7 @@
+# The same version for everyone and for CI, so that a new one does not break the work of others.
+# To change it: change it here, and run the tests, clippy and the three packages.
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"
+components = ["clippy", "rust-src"]
+targets = ["aarch64-linux-android", "x86_64-linux-android", "x86_64-pc-windows-msvc"]

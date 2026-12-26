@@ -35,6 +35,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
 - Los paquetes: `scripts/linux.sh`, `scripts/windows.sh`, `scripts/android.sh arm64`.
+- La versión de Rust es la de `rust-toolchain.toml`, igual en el CI. No la cambies dentro de otra tarea.
 - **No uses `cargo fmt`**: el código no sigue su formato, y cambiaría casi todos los archivos. Imita el estilo de alrededor.
 - Las pruebas `ignored` usan internet o una máquina virtual. No las lances sin que haga falta.
 

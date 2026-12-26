@@ -19,7 +19,7 @@ Está hecha con Rust y [Slint](https://slint.dev). La arquitectura y los límite
 
 ## Desarrollo
 
-Hace falta Rust estable 1.99 o posterior. En Debian o Ubuntu, además:
+Hace falta [rustup](https://rustup.rs), que instala solo la versión de Rust de `rust-toolchain.toml`. En Debian o Ubuntu, además:
 
 ```sh
 sudo apt install build-essential cmake pkg-config libfontconfig-dev

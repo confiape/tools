@@ -1,4 +1,4 @@
-name: slint
+name: packages
 
 on:
   push:
@@ -22,6 +22,8 @@ jobs:
           sudo apt-get install -y build-essential cmake pkg-config libfontconfig-dev
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test --workspace --locked
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: scripts/linux.sh
@@ -42,6 +44,8 @@ jobs:
       - run: rustup toolchain install
       - run: choco install nsis --no-progress -y
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo test --workspace --locked
       - run: |
           export PATH="$PATH:/c/Program Files (x86)/NSIS"
@@ -70,6 +74,10 @@ jobs:
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Not `android`, which transfer.yml keeps with another build.
+          shared-key: android-release
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Each run has its own debug key, so an APK does not install over the one of another run.
       - run: |
           [ -f ~/.android/debug.keystore ] || { mkdir -p ~/.android && keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"; }

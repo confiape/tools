@@ -19,6 +19,7 @@ RULES = [
     ("core/*", ALL),
     ("app/*", ALL),
     ("docs/*", set()),
+    (".claude/*", set()),
     ("*.md", set()),
     (".github/ISSUE_TEMPLATE/*", set()),
     # These have their own workflows, and nothing of them is compiled on Linux.
@@ -41,6 +42,7 @@ RULES = [
     ("scripts/licenses.py", set()),
     ("scripts/linux.sh", set()),
     ("scripts/ocr-models.py", set()),
+    ("scripts/setup.sh", set()),
     ("scripts/task.sh", set()),
     ("scripts/windows.sh", set()),
 ]

@@ -54,7 +54,7 @@ En GitHub Actions, un cambio solo compila lo que le afecta (los documentos, nada
 |---|---|---|
 | `ci` | Pruebas, clippy y la prueba `smoke` de la interfaz en Linux | En los pull requests y en `main`. `scripts/ci-changes.py` decide qué trabajos hacen falta |
 | `windows` | Suelta archivos en la app de Windows | En los pull requests y en `main`, si cambia el código o esa prueba |
-| `transfer` | Envía archivos entre Linux y Android | En los pull requests que cambian el envío o Android, y cada lunes |
+| `transfer` | Envía archivos entre Linux y Android | Cada lunes, y a mano en la rama que cambia el envío o Android |
 | `packages` | Los tres paquetes de la tabla de arriba | Al subir un tag `slint-v*` o a mano |
 
 ## Tareas

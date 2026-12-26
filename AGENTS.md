@@ -67,6 +67,17 @@ Están en `scripts/ui-tests/`, y su README dice cómo usarlas. Antes de lanzarla
 - No inicies otro GNOME fuera de la máquina virtual de `gnome.sh`.
 - Buscar dispositivos, anunciarse y despertar equipos no se prueba en la red real: usa `scripts/isolated-network.sh`.
 
+## Qué se automatiza y qué lleva evidencia
+
+En GitHub Actions solo va lo que se puede romper a menudo y se prueba en pocos minutos. No agregues un workflow sin que lo pida el issue.
+
+- **Siempre**: la lógica, con pruebas en `core/`. `ci` y `windows` corren solos según lo que cambie.
+- **Si cambias el envío o la parte de Android**, lanza `gh workflow run transfer.yml --ref issue-12` antes de entregar y pon el enlace en el
+  pull request. Los cambios en `android/` no los compila nada más.
+- **Lo demás** (otro escritorio, otra versión de Android, otra escala) se prueba una vez, y la evidencia va en el pull request: el commit
+  probado, el sistema y su versión, los pasos, el resultado y, si ayudan, capturas. Sin datos personales y sin capturas del escritorio de
+  nadie. Si después cambias el código que probaste, vuelve a probarlo.
+
 ## Documentación
 
 Cada tarea toca solo el archivo de su tema, para no chocar con las demás:

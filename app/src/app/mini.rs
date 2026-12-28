@@ -7,7 +7,7 @@ use i_slint_core::platform::Clipboard;
 use i_slint_core::window::WindowInner;
 use slint::{ComponentHandle, Global, Model, PhysicalPosition, SharedString, Timer, TimerMode, VecModel};
 use tools_core::env::Env;
-use tools_core::status::{Hidden, Line, Monitor, Part};
+use tools_core::status::{Hidden, Line, Measure, Monitor, Part};
 
 use super::{App, with};
 use crate::platform::{self, Area, Place};
@@ -95,6 +95,7 @@ impl App {
         mini.on_close(|| later(|app| app.set_mini(false)));
         mini.on_cover(|on| with(|app| app.cover(on)));
         mini.on_copy(|line| with(|app| app.copy_line(line as usize)));
+        mini.on_measure(|| with(App::measure_speed));
         window.window().on_close_requested(|| {
             later(|app| app.set_mini(false));
             slint::CloseRequestResponse::KeepWindowShown
@@ -176,6 +177,8 @@ impl App {
             label: line.label.as_str().into(),
             value: if line.is_address && covered { "••••••••".into() } else { SharedString::from(&line.value) },
             copyable: line.is_address,
+            measurable: line.measure.is_some(),
+            measuring: line.measure == Some(Measure::Stop),
             // More detail than this is not seen.
             part: (line.part * 22.0).round() / 22.0,
         });
@@ -290,6 +293,13 @@ impl App {
             small.mini().set_covered(on);
         }
         self.write_mini();
+    }
+
+    fn measure_speed(&mut self) {
+        let Some(small) = &mut self.desktop.mini else { return };
+        small.monitor.measure();
+        self.write_mini();
+        self.refresh_mini();
     }
 
     fn copy_line(&mut self, at: usize) {

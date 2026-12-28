@@ -1,16 +1,13 @@
 //! What Windows tells through its functions. None of them waits for a device nor starts one.
 
-use std::time::Duration;
-
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211, IF_TYPE_PPP, IF_TYPE_PROP_VIRTUAL, IF_TYPE_TUNNEL, IF_TYPE_WWANPP, IF_TYPE_WWANPP2, MIB_IF_ROW2, MIB_IF_TABLE2};
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
-use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-use windows_sys::Win32::System::SystemInformation::{GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
 use windows_sys::Win32::System::Threading::GetSystemTimes;
 
-use super::{Amount, Battery, Kind, Link, Ticks, Traffic};
+use super::{Amount, Kind, Link, Ticks};
 
 pub fn ticks() -> Option<Ticks> {
     let zero = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
@@ -43,10 +40,9 @@ struct Card {
     description: String,
     type_: u32,
     is_hardware: bool,
-    /// A layer of a program over another interface, with the same traffic.
+    /// A layer of a program over another interface.
     is_filter: bool,
     is_up: bool,
-    traffic: Traffic,
 }
 
 fn cards() -> Vec<Card> {
@@ -59,7 +55,6 @@ fn cards() -> Vec<Card> {
             is_hardware: flags & 1 != 0,
             is_filter: flags & 2 != 0,
             is_up: row.OperStatus == IfOperStatusUp,
-            traffic: Traffic { down: row.InOctets, up: row.OutOctets },
         }
     };
     let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
@@ -73,13 +68,6 @@ fn cards() -> Vec<Card> {
         FreeMibTable(table.cast());
         cards
     }
-}
-
-/// Of the interfaces with a device. What goes through a VPN goes through one of them too.
-pub fn traffic() -> Option<Traffic> {
-    let cards = cards();
-    let real = cards.iter().filter(|card| card.is_hardware && !card.is_filter);
-    (!cards.is_empty()).then(|| real.fold(Traffic::default(), |sum, card| Traffic { down: sum.down + card.traffic.down, up: sum.up + card.traffic.up }))
 }
 
 pub fn links() -> Vec<Link> {
@@ -113,31 +101,13 @@ pub fn disk() -> Option<Amount> {
     is_known.then(|| Amount { used: total.saturating_sub(free), total })
 }
 
-pub fn battery() -> Option<Battery> {
-    const CHARGING: u8 = 8;
-    const NONE: u8 = 128;
-    const UNKNOWN: u8 = 255;
-    // SAFETY: zeros are valid, and the structure lives until the call returns.
-    let status = unsafe {
-        let mut status: SYSTEM_POWER_STATUS = std::mem::zeroed();
-        (GetSystemPowerStatus(&mut status) != 0).then_some(status)?
-    };
-    let has_battery = status.BatteryFlag != UNKNOWN && status.BatteryFlag & NONE == 0 && status.BatteryLifePercent != UNKNOWN;
-    has_battery.then(|| Battery { percent: status.BatteryLifePercent.min(100), is_charging: status.BatteryFlag & CHARGING != 0 })
-}
-
-pub fn uptime() -> Option<Duration> {
-    // SAFETY: it takes nothing.
-    Some(Duration::from_millis(unsafe { GetTickCount64() }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn tells_the_interfaces_apart() {
-        let of = |name: &str, description: &str, type_, is_hardware| classify(&Card { name: name.into(), description: description.into(), type_, is_hardware, is_filter: false, is_up: true, traffic: Traffic::default() });
+        let of = |name: &str, description: &str, type_, is_hardware| classify(&Card { name: name.into(), description: description.into(), type_, is_hardware, is_filter: false, is_up: true });
         assert_eq!(of("Wi-Fi", "Intel(R) Wi-Fi 6 AX200", IF_TYPE_IEEE80211, true), Some(Kind::WiFi));
         assert_eq!(of("Ethernet", "Realtek PCIe GbE", IF_TYPE_ETHERNET_CSMACD, true), Some(Kind::Cable));
         assert_eq!(of("casa", "WireGuard Tunnel", IF_TYPE_PROP_VIRTUAL, false), Some(Kind::Vpn));

@@ -1,8 +1,6 @@
 //! How the numbers are written: short, since the window is small.
 
-use std::time::Duration;
-
-use super::{Amount, Battery, Traffic};
+use super::Amount;
 
 fn comma(text: String) -> String {
     text.replace('.', ",")
@@ -25,30 +23,10 @@ pub fn disk(disk: Amount) -> String {
     if free < 10.0 { comma(format!("{free:.1} GB libres")) } else { format!("{free:.0} GB libres") }
 }
 
-fn bytes(count: u64) -> String {
-    match count {
-        0..1000 => "0 KB".into(),
-        1000..1_000_000 => format!("{} KB", count / 1000),
-        1_000_000..100_000_000 => comma(format!("{:.1} MB", count as f64 / 1e6)),
-        _ => format!("{} MB", count / 1_000_000),
-    }
-}
-
-pub fn speed(speed: Traffic) -> String {
-    format!("↓ {}/s  ↑ {}/s", bytes(speed.down), bytes(speed.up))
-}
-
-pub fn battery(battery: Battery) -> String {
-    format!("{} %{}", battery.percent, if battery.is_charging { ", cargando" } else { "" })
-}
-
-pub fn uptime(uptime: Duration) -> String {
-    let minutes = uptime.as_secs() / 60;
-    match (minutes / 1440, minutes / 60 % 24, minutes % 60) {
-        (0, 0, minutes) => format!("{minutes} min"),
-        (0, hours, minutes) => format!("{hours} h {minutes} min"),
-        (days, hours, _) => format!("{days} d {hours} h"),
-    }
+/// In bits, as those who sell connections count it.
+pub fn speed(bits: u64) -> String {
+    let mega = bits as f64 / 1e6;
+    if mega < 9.95 { comma(format!("↓ {mega:.1} Mb/s")) } else { format!("↓ {mega:.0} Mb/s") }
 }
 
 #[cfg(test)]
@@ -59,12 +37,7 @@ mod tests {
     fn writes_short_numbers() {
         assert_eq!([percent(0.0), percent(0.126), percent(1.0)], ["0 %", "13 %", "100 %"]);
         assert_eq!(memory(Amount { used: 8_700_000_000, total: 33_500_000_000 }), "8,1 de 31 GB");
-        let traffic = |down, up| speed(Traffic { down, up });
-        assert_eq!(traffic(999, 1000), "↓ 0 KB/s  ↑ 1 KB/s");
-        assert_eq!(traffic(1_250_000, 340_000_000), "↓ 1,2 MB/s  ↑ 340 MB/s");
-        assert_eq!(battery(Battery { percent: 80, is_charging: true }), "80 %, cargando");
-        assert_eq!(battery(Battery { percent: 9, is_charging: false }), "9 %");
-        assert_eq!([59, 3600, 7260, 90_061].map(|seconds| uptime(Duration::from_secs(seconds))), ["0 min", "1 h 0 min", "2 h 1 min", "1 d 1 h"]);
+        assert_eq!([340_000, 9_940_000, 9_960_000, 94_300_000, 1_200_000_000].map(speed), ["↓ 0,3 Mb/s", "↓ 9,9 Mb/s", "↓ 10 Mb/s", "↓ 94 Mb/s", "↓ 1200 Mb/s"]);
     }
 
     #[test]

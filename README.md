@@ -119,8 +119,9 @@ Los controles que existen están en `core/src/ui.rs`; se dibujan en `app/ui/item
 - **Atajo global**, Ctrl+Mayús+Espacio: trae la ventana, lista para buscar. Viene apagado, y solo funciona mientras Tools está abierta o en la bandeja. En Wayland el sistema pregunta y decide las teclas, y necesita que esté instalado `tools-slint.desktop` (lo hace el `.deb`).
 - **Seguir en la bandeja al cerrar** e **Iniciar con el sistema** vienen apagados también. Si el escritorio no tiene bandeja, o desaparece, la ventana se muestra: nunca queda abierta sin que se vea.
 
-- **Miniventana de estado**: una ventana pequeña y sin bordes con las IP, el procesador, la memoria, la red, el disco, la batería y el tiempo encendido. Se activa en «Ajustes» o en el menú de la bandeja, y viene apagada. Se arrastra a donde quieras y recuerda su sitio. Con «Iniciar con el sistema» aparece sola, sin la ventana principal.
-  - La IP pública se pregunta a ipify.org al abrirla, al cambiar de red y cada media hora. Si se quita en «Ajustes», la miniventana no se conecta a nada. El botón del ojo tapa las IP para compartir la pantalla.
+- **Miniventana de estado**: una ventana pequeña y sin bordes con las IP, el procesador, la memoria, el disco y la velocidad de internet. Se activa en «Ajustes» o en el menú de la bandeja, y viene apagada. Se arrastra a donde quieras y recuerda su sitio. Con «Iniciar con el sistema» aparece sola, sin la ventana principal.
+  - La IP pública se pregunta a ipify.org al abrirla, al cambiar de red y cada media hora. Si se quita en «Ajustes», la miniventana no se conecta a nada por su cuenta. El botón del ojo tapa las IP para compartir la pantalla.
+  - La velocidad de internet se mide solo al pulsar su botón: descarga durante unos 5 segundos, hasta 90 MB, de speed.cloudflare.com, y no guarda nada. Otra pulsación la detiene.
   - En Wayland funciona a través de XWayland, porque Wayland no deja elegir el sitio ni quedarse encima. Sin XWayland es una ventana normal, y «Ajustes» lo avisa.
 - **Soltar archivos** en la ventana funciona en Windows y en Linux con X11, no en Wayland.
 

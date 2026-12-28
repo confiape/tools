@@ -51,7 +51,9 @@ const PROGRAM: &str = if cfg!(windows) { "office2pdf.exe" } else { "office2pdf" 
 /// Enough for a very slow connection. The user sees how it goes and can cancel.
 const DOWNLOAD_TIME: Duration = Duration::from_secs(2 * 60 * 60);
 /// For one document. None takes near as much.
-const TIME: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 * 60 });
+const TIME: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 5 * 60 });
+/// How long to wait for a program that was just written and that the system still sees as open.
+const BUSY_TIME: Duration = Duration::from_secs(2);
 /// Notes about one document.
 const MAX_NOTES: usize = 8;
 
@@ -200,7 +202,13 @@ fn convert(program: &Path, from: &Path, to: &Path, job: &Job) -> std::result::Re
     }
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // CREATE_NO_WINDOW
-    let mut child = command.spawn().map_err(Failure::Start)?;
+    let start = Instant::now();
+    let mut child = loop {
+        match command.spawn() {
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy && start.elapsed() < BUSY_TIME => std::thread::sleep(Duration::from_millis(20)),
+            result => break result.map_err(Failure::Start)?,
+        }
+    };
     let mut errors = child.stderr.take().expect("piped");
     // Read apart so that they never block it.
     let words = std::thread::spawn(move || {
@@ -378,6 +386,25 @@ pub mod tests {
         let Ok(Found::Made(made)) = found else { panic!("{found:?}") };
         assert_eq!((made.name.as_str(), made.before, made.notes.len()), ("año 1.pdf", 2, 1));
         assert_eq!(std::fs::read_to_string(scratch.0.join("out/año 1.pdf")).unwrap(), "%PDF-1.7 --xlsx-ui-script latin\n");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn waits_for_a_program_that_is_still_open() {
+        let scratch = Scratch::new();
+        let program = scratch.file("programa", "#!/bin/sh\necho '%PDF-1.7' > \"$3\"\n");
+        std::fs::set_permissions(&program, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        let input = Input::from_path(&scratch.file("a.docx", "PK"));
+        let open = std::fs::OpenOptions::new().append(true).open(&program).unwrap();
+        let busy = Command::new(&program).spawn().unwrap_err();
+        assert_eq!(busy.kind(), std::io::ErrorKind::ExecutableFileBusy);
+        let closing = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            drop(open);
+        });
+        let found = perform(Any::Office(Task { program: (&*program).into() }), &[input], &scratch.0).remove(0);
+        assert!(matches!(found, Ok(Found::Made(_))), "{found:?}");
+        closing.join().unwrap();
     }
 
     #[cfg(unix)]

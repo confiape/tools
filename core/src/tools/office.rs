@@ -55,7 +55,10 @@ impl Component {
             // Dropping it stops it.
             self.download = None;
         }
-        if let Some(program) = office::installed(&cache, package) {
+        // The program is in its place a moment before the download ends.
+        if self.download.is_none()
+            && let Some(program) = office::installed(&cache, package)
+        {
             return Some(program);
         }
         if ui.clicked("component:download") && self.download.is_none() {
@@ -338,6 +341,7 @@ mod tests {
         tool.send("files", pick(&[&scratch.file("a.docx", "PK")]));
         tool.click("component:download");
         settle(&mut tool);
+        assert!(tool.view.find("view").is_some(), "{}", screen(&tool));
         tool.send("view", Event::Width(200));
         settle(&mut tool);
         assert_eq!(tool.view.find("view").unwrap().label, "Página 1 de 3");

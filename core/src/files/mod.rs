@@ -14,6 +14,7 @@ pub mod ocr;
 pub mod pdf;
 pub mod picture;
 pub mod rename;
+pub mod sheet;
 pub mod trash;
 pub mod usage;
 pub mod work;
@@ -35,6 +36,7 @@ use crate::error::{Error, Result};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Task {
     Pdf(pdf::Task),
+    Sheet(sheet::Task),
     Archive(archive::Task),
     Picture(picture::Task),
     Media(media::Task),
@@ -50,7 +52,7 @@ impl Task {
         match self {
             Self::Pdf(task) => task.is_for_each(),
             Self::Archive(_) => false,
-            Self::Picture(_) | Self::Media(_) | Self::Text => true,
+            Self::Picture(_) | Self::Media(_) | Self::Sheet(_) | Self::Text => true,
             #[cfg(debug_assertions)]
             Self::Fail(_) => true,
         }
@@ -72,6 +74,8 @@ impl Task {
 pub enum Found {
     Pdf(pdf::Info),
     Page(pdf::Shown),
+    Sheet(sheet::Shown),
+    Matches(sheet::Matches),
     Archive(archive::Listing),
     Metadata(picture::metadata::Metadata),
     Media(media::Info),

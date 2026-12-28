@@ -5789,6 +5789,7 @@ dependencies = [
  "num-bigint",
  "oxipng",
  "pulldown-cmark",
+ "quick-xml 0.42.0",
  "regex",
  "regex-lite",
  "resvg",

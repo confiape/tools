@@ -52,6 +52,8 @@ pub enum Kind {
     Diff,
     Markdown,
     Grid,
+    /// Cells of a sheet, only to read them. It has its own scrolling to the sides.
+    Sheet,
     Clocks,
     /// Weeks of a month.
     Month,
@@ -90,6 +92,8 @@ pub struct Cell {
     pub tone: Tone,
     pub mono: bool,
     pub bold: bool,
+    /// At the right of its column, as numbers. Only in a [`Kind::Sheet`].
+    pub is_right: bool,
     /// Offers a button that copies `text`.
     pub copy: bool,
     /// Shows only that button.
@@ -282,7 +286,7 @@ pub struct Item {
     pub progress: f32,
     /// Width of a page, where 1 is the one of its frame.
     pub zoom: f32,
-    /// Position of an error, in bytes, and the item that has the text.
+    /// Position of an error, in bytes, and the item that has the text. In a sheet, the column of the chosen cell.
     pub offset: Option<usize>,
     pub target: String,
     /// Columns of a table: up to 10, how they share the free width; more, a
@@ -815,6 +819,14 @@ impl Ui {
     pub fn grid(&mut self, id: &str, rows: &[Vec<String>], options: &[&str], chosen: Vec<f32>, revision: u32) {
         let rows = rows.iter().map(|row| Row::from(row.iter().map(Cell::new).collect::<Vec<_>>())).collect();
         self.add(Item { kind: Kind::Grid, id: id.into(), rows, options: strings(options), columns: chosen, revision, ..Item::default() });
+    }
+
+    /// Cells with the letters of their columns above and the label of each row at its left. `widths` are
+    /// pixels. Pressing a cell gives a click of its button. `chosen` is the row and the column of the one
+    /// that is highlighted and has to be seen.
+    pub fn sheet(&mut self, id: &str, label: &str, header: Vec<String>, widths: Vec<f32>, rows: Vec<Row>, chosen: Option<(usize, usize)>) {
+        let (selected, offset) = (chosen.map_or(-1, |place| place.0 as i32), chosen.map(|place| place.1));
+        self.add(Item { kind: Kind::Sheet, id: id.into(), label: label.into(), options: header, columns: widths, rows, selected, offset, ..Item::default() });
     }
 
     /// Formatted document. Links give clicks of "link:ADDRESS", and the focus

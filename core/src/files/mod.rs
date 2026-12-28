@@ -11,6 +11,7 @@ pub mod disk;
 pub mod media;
 pub mod names;
 pub mod ocr;
+pub mod office;
 pub mod pdf;
 pub mod picture;
 pub mod rename;
@@ -32,11 +33,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 
+/// Start of the old formats of Office, and of the new ones with a password.
+const OLD_OFFICE: [u8; 8] = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+
 /// What the worker can do.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Task {
     Pdf(pdf::Task),
     Sheet(sheet::Task),
+    Office(office::Task),
     Archive(archive::Task),
     Picture(picture::Task),
     Media(media::Task),
@@ -52,7 +57,7 @@ impl Task {
         match self {
             Self::Pdf(task) => task.is_for_each(),
             Self::Archive(_) => false,
-            Self::Picture(_) | Self::Media(_) | Self::Sheet(_) | Self::Text => true,
+            Self::Picture(_) | Self::Media(_) | Self::Sheet(_) | Self::Office(_) | Self::Text => true,
             #[cfg(debug_assertions)]
             Self::Fail(_) => true,
         }

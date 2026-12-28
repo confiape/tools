@@ -248,6 +248,25 @@ pub const TOOLS: &[Tool] = &[
         keywords: &["abrir excel", "leer excel", "xlsx", "xlsm", "hoja de cálculo", "planilla", "spreadsheet", "excel a csv", "xlsx a csv"],
         show: tools::sheet_view::show,
     },
+    // It needs a program of others, and Android only runs what comes in the application.
+    #[cfg(not(target_os = "android"))]
+    Tool {
+        id: "word-view",
+        name: "Ver Word",
+        description: "Un .docx página por página",
+        category: "documents",
+        keywords: &["abrir word", "leer word", "docx", "documento", "doc", "visor"],
+        show: tools::office::view,
+    },
+    #[cfg(not(target_os = "android"))]
+    Tool {
+        id: "office-pdf",
+        name: "Word y Excel a PDF",
+        description: "Convertir uno o varios .docx y .xlsx",
+        category: "documents",
+        keywords: &["docx a pdf", "xlsx a pdf", "word a pdf", "excel a pdf", "convertir a pdf", "office"],
+        show: tools::office::to_pdf,
+    },
     Tool {
         id: "archive",
         name: "Comprimir y descomprimir",
@@ -557,6 +576,9 @@ mod tests {
             ("comprimir pdf", "pdf-compress"),
             ("abrir excel", "sheet-view"),
             ("excel a csv", "sheet-view"),
+            ("abrir word", "word-view"),
+            ("word a pdf", "office-pdf"),
+            ("excel a pdf", "office-pdf"),
             ("zip", "archive"),
             ("renombrar", "rename"),
             ("liberar espacio", "disk-usage"),

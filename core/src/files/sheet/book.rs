@@ -199,8 +199,7 @@ impl Book {
         if count == 0 {
             return Err(named("está vacío"));
         }
-        // The container of the old formats, and of the new ones with a password.
-        if start == [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1] {
+        if start == crate::files::OLD_OFFICE {
             return Err(named("tiene contraseña o es un .xls antiguo. Ábrelo con Excel o LibreOffice y guárdalo como .xlsx sin contraseña."));
         }
         if !start.starts_with(b"PK") {

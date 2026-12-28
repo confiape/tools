@@ -36,6 +36,8 @@ pub mod my_ip;
 mod net_panel;
 pub mod network_scan;
 pub mod number_base;
+#[cfg(not(target_os = "android"))]
+pub mod office;
 pub mod pdf_files;
 pub mod pdf_view;
 pub mod ping;

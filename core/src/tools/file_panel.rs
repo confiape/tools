@@ -19,6 +19,9 @@ const REFRESH: Duration = Duration::from_millis(100);
 pub const IMAGES: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "ico", "heic", "heif", "avif"];
 pub const IMAGES_AND_SVG: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp", "tif", "tiff", "ico", "heic", "heif", "avif", "svg", "svgz"];
 pub const PDF: &[&str] = &["pdf"];
+pub const DOCUMENTS: &[&str] = &["docx"];
+/// What can become a PDF.
+pub const OFFICE: &[&str] = &["docx", "xlsx"];
 pub const SHEETS: &[&str] = &["xlsx", "xlsm"];
 
 pub fn size(bytes: u64) -> String {

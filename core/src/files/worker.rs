@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicBool;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Input, Job, Message, NativePath, Task, archive, disk, media, ocr, pdf, picture, sheet};
+use super::{Input, Job, Message, NativePath, Task, archive, disk, media, ocr, office, pdf, picture, sheet};
 
 /// Argument that starts the program as a worker.
 pub const ARGUMENT: &str = "--worker";
@@ -39,6 +39,7 @@ pub fn perform(task: &Task, job: &Job, skip: &[usize]) {
         job.step(at, || match task {
             Task::Pdf(task) => pdf::run_each(task, input, job),
             Task::Sheet(task) => sheet::run(task, input, job),
+            Task::Office(task) => office::run(task, input, job).map(super::Found::Made),
             Task::Picture(task) => picture::run(task, input, job),
             Task::Media(task) => media::run(task, input, job),
             Task::Text => ocr::run(input, job).map(super::Found::Text),
@@ -104,11 +105,12 @@ fn limit_memory() {
 fn limit_memory() {
     use windows_sys::Win32::System::JobObjects::*;
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
-    // SAFETY: the structure lives during the calls. The job lasts as long as the process.
+    // SAFETY: the structure lives during the calls. The job lasts as long as the process,
+    // and those that it started end with it.
     unsafe {
         let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
         let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY;
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         limits.ProcessMemoryLimit = MEMORY as usize;
         let size = std::mem::size_of_val(&limits) as u32;
         if !job.is_null() && SetInformationJobObject(job, JobObjectExtendedLimitInformation, (&raw const limits).cast(), size) != 0 {

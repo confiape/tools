@@ -42,6 +42,9 @@ páginas y la memoria.
 
 `sheet.py` prueba «Ver Excel»: hojas, partes, búsqueda, CSV y archivos dañados. Con `BIG=archivo.xlsx` solo mide lo que tarda y la memoria.
 
+`office.py CARPETA` prueba «Word y Excel a PDF» y «Ver Word» con los `.docx` y `.xlsx` de una carpeta. Descarga el conversor de internet
+(34 MB); con `NET=0` usa el que ya descargó. No está en el CI.
+
 `mini.py` prueba la miniventana en X11, y `mini_gnome.py` en GNOME con Wayland (con `gnome.sh`): sitio, arrastrar, quedarse encima,
 copiar y escala. Necesitan el programa con `--features inspect`, porque esa ventana no tiene accesibilidad en Linux.
 `STRACE=1` comprueba además que sin la IP pública no sale nada a la red:

@@ -3,7 +3,7 @@ import time
 
 from driver import *
 
-CATEGORIES = ["Datos", "Texto", "Codificación", "Archivos", "Imágenes y video", "Web", "Red", "DevOps", "Conversores y tiempo"]
+CATEGORIES = ["Datos", "Texto", "Codificación", "Documentos", "Archivos", "Imágenes y video", "Web", "Red", "DevOps", "Conversores y tiempo"]
 NARROW = WIDTH <= 760
 
 

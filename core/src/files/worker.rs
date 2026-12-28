@@ -7,7 +7,7 @@ use std::sync::atomic::AtomicBool;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Input, Job, Message, NativePath, Task, archive, disk, media, ocr, pdf, picture};
+use super::{Input, Job, Message, NativePath, Task, archive, disk, media, ocr, pdf, picture, sheet};
 
 /// Argument that starts the program as a worker.
 pub const ARGUMENT: &str = "--worker";
@@ -38,6 +38,7 @@ pub fn perform(task: &Task, job: &Job, skip: &[usize]) {
     for (at, input) in job.inputs.iter().enumerate().filter(|(at, _)| !skip.contains(at)) {
         job.step(at, || match task {
             Task::Pdf(task) => pdf::run_each(task, input, job),
+            Task::Sheet(task) => sheet::run(task, input, job),
             Task::Picture(task) => picture::run(task, input, job),
             Task::Media(task) => media::run(task, input, job),
             Task::Text => ocr::run(input, job).map(super::Found::Text),

@@ -823,6 +823,157 @@ component Grid inherits Rectangle {
     }
 }
 
+/// One cell of a sheet, or one of its headers.
+component SheetCell inherits Rectangle {
+    in property <string> text;
+    in property <bool> is-header;
+    in property <bool> is-right;
+    height: 26px;
+    background: is-header ? Theme.sunken : Theme.surface;
+    clip: true;
+    Text {
+        x: 6px;
+        width: parent.width - 12px;
+        height: parent.height;
+        text: root.text;
+        color: root.is-header ? Theme.muted : Theme.text;
+        font-size: Theme.font;
+        vertical-alignment: center;
+        horizontal-alignment: root.is-header ? center : root.is-right ? right : left;
+        overflow: elide;
+        accessible-role: none;
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+}
+
+/// Part of a sheet. The letters of its columns and the numbers of its rows stay in sight.
+component Sheet inherits Rectangle {
+    in property <ItemData> item;
+    /// What the window shows of the whole tool.
+    in property <length> visible-height;
+    property <length> side: 68px;
+    property <length> line: 26px;
+    property <length> all: (item.rows.length + 1) * line + 12px;
+    /// The row and the column of the cell that must be seen, if there is one.
+    property <int> chosen-row: item.selected;
+    property <int> chosen-column: item.offset;
+    // Under the controls, so that all of it is seen with them. A finger cannot move something up and
+    // down inside of what moves in the same way, so there it has all its height.
+    height: Theme.touch ? all : min(all, max(240px, visible-height - 390px));
+    border-width: 1px;
+    border-color: Theme.line-strong;
+    clip: true;
+    accessible-role: table;
+    accessible-label: item.label;
+
+    function show-cell() {
+        if (root.chosen-row >= 0) {
+            scroll.content-y = min(0px, max(scroll.height - scroll.content-height, min(max(scroll.content-y, scroll.height - (root.chosen-row + 2) * root.line), -root.chosen-row * root.line)));
+        }
+        if (root.chosen-column >= 0) {
+            // The columns have different widths, and the first of them end before this place.
+            scroll.content-x = min(0px, max(scroll.width - scroll.content-width, scroll.width / 2 - scroll.content-width * (root.chosen-column + 0.5) / root.item.options.length));
+        }
+    }
+    property <bool> is-placed;
+    changed chosen-row => { root.show-cell(); }
+    changed chosen-column => { root.show-cell(); }
+    // One that is new does not change its cell, and has no size until it is drawn.
+    Timer {
+        interval: 1ms;
+        running: !root.is-placed;
+        triggered => {
+            root.is-placed = true;
+            root.show-cell();
+        }
+    }
+
+    scroll := Flickable {
+        x: root.side;
+        y: root.line;
+        width: parent.width - root.side;
+        height: parent.height - root.line;
+        mouse-drag-pan-enabled: false;
+        content-width: max(self.width, root.item.fixed);
+        content-height: max(self.height, root.item.rows.length * root.line + 12px);
+        TouchArea {
+            // The sheet would keep the wheel at its limits, with no way out of it.
+            scroll-event(event) => {
+                if (event.delta-x == 0px && (event.delta-y > 0px ? scroll.content-y >= 0px : scroll.content-y <= scroll.height - scroll.content-height)) {
+                    App.scroll(event.delta-y);
+                    return accept;
+                }
+                reject
+            }
+            VerticalLayout {
+                x: 0px;
+                y: 0px;
+                alignment: start;
+                for row[r] in root.item.rows: HorizontalLayout {
+                    alignment: start;
+                    for cell[c] in row.cells: SheetCell {
+                        width: root.item.columns[c] * 1px;
+                        text: cell.text;
+                        is-right: cell.is-right;
+                        background: r == root.chosen-row && c == root.chosen-column ? Theme.accent-bg : Theme.surface;
+                        if cell.text != "": TouchArea {
+                            accessible-role: button;
+                            accessible-label: root.item.options[c] + row.label + ": " + cell.text;
+                            accessible-action-default => { App.clicked(cell.button); }
+                            clicked => { App.clicked(cell.button); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: root.side;
+        y: 0px;
+        width: parent.width - root.side;
+        height: root.line;
+        clip: true;
+        HorizontalLayout {
+            x: scroll.content-x;
+            alignment: start;
+            for name[c] in root.item.options: SheetCell { width: root.item.columns[c] * 1px; text: name; is-header: true; }
+        }
+    }
+    Rectangle {
+        x: 0px;
+        y: root.line;
+        width: root.side;
+        height: parent.height - root.line;
+        clip: true;
+        VerticalLayout {
+            y: scroll.content-y;
+            alignment: start;
+            for row in root.item.rows: SheetCell { width: root.side; text: row.label; is-header: true; }
+        }
+    }
+    SheetCell { x: 0px; y: 0px; width: root.side; is-header: true; }
+    ScrollThumb {
+        x: parent.width - self.width;
+        y: root.line;
+        width: 10px;
+        height: scroll.height;
+        content: scroll.content-height;
+        visible-size: scroll.height;
+        offset <=> scroll.content-y;
+    }
+    ScrollThumb {
+        horizontal: true;
+        x: root.side;
+        y: parent.height - self.height;
+        width: scroll.width - 10px;
+        height: 10px;
+        content: scroll.content-width;
+        visible-size: scroll.width;
+        offset <=> scroll.content-x;
+    }
+}
+
 component Clocks inherits VerticalLayout {
     in property <ItemData> item;
     in property <length> available;
@@ -1029,6 +1180,7 @@ component ItemView inherits VerticalLayout {
     if item.kind == Kind.diff: Diff { item: root.item; }
     if item.kind == Kind.markdown: Document { item: root.item; available: root.available; }
     if item.kind == Kind.grid: Grid { item: root.item; available: root.available; }
+    if item.kind == Kind.sheet: Sheet { item: root.item; visible-height: root.visible-height; }
     if item.kind == Kind.clocks: Clocks { item: root.item; available: root.available; }
     if item.kind == Kind.month: Month { item: root.item; available: root.available; }
     if item.kind == Kind.big-time: Label {

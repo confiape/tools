@@ -43,6 +43,7 @@ pub mod port_check;
 pub mod rename_files;
 pub mod saved;
 pub mod send_files;
+pub mod sheet_view;
 pub mod slug;
 pub mod text_case;
 pub mod text_diff;

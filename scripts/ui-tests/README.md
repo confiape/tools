@@ -40,6 +40,8 @@ quede nada. `LONG` es un video de una hora o más. Con `net` también descarga d
 `pdf.py` prueba «Ver PDF»: pasar páginas, zoom, mover la página y archivos dañados. Con `BIG=archivo.pdf` solo mide lo que tardan sus
 páginas y la memoria.
 
+`sheet.py` prueba «Ver Excel»: hojas, partes, búsqueda, CSV y archivos dañados. Con `BIG=archivo.xlsx` solo mide lo que tarda y la memoria.
+
 `mini.py` prueba la miniventana en X11, y `mini_gnome.py` en GNOME con Wayland (con `gnome.sh`): sitio, arrastrar, quedarse encima,
 copiar y escala. Necesitan el programa con `--features inspect`, porque esa ventana no tiene accesibilidad en Linux.
 `STRACE=1` comprueba además que sin la IP pública no sale nada a la red:

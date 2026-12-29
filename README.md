@@ -2,7 +2,7 @@
 
 Caja de herramientas para programador, nativa, para Linux, Windows y Android 7 o posterior.
 Tiene casi todas las herramientas de la versión en Tauri y otras para archivos, PDF, imágenes, red, video y audio, con mucha menos memoria.
-Funciona sin conexión salvo para descargar videos, el componente de Word y Excel, y las herramientas de red, que se conectan solo cuando lo pides. No guarda
+Funciona sin conexión salvo para descargar videos, los componentes de Word y Excel y del traductor, y las herramientas de red, que se conectan solo cuando lo pides. No guarda
 lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los equipos que enciendes, hasta que los olvides.
 
 - **Datos:** JSON Pretty; conversión entre JSON, YAML, TOML, XML y CSV; JSONPath; validador de YAML; formato de XML y HTML.
@@ -10,7 +10,7 @@ lo que escribes: solo recuerda los ajustes, las zonas del reloj mundial y los eq
 - **Codificación:** Base64, URL, escape para JSON, SQL y shell, texto/hex/binario, entidades HTML, escapes Unicode, y Base32 y Base58.
 - **Documentos:** ver un PDF; unir, dividir, extraer, eliminar y girar páginas de PDF; imágenes a PDF y PDF a imágenes; comprimir PDF; ver las hojas de un Excel (`.xlsx` y `.xlsm`), buscar en ellas y guardarlas en CSV; ver un Word (`.docx`) y convertir Word y Excel a PDF, solo en Linux y Windows y con un componente aparte que se descarga al pedirlo.
 - **Archivos:** abrir y crear ZIP, TAR.GZ y 7z (también abre TAR.BZ2, TAR.XZ y GZ); cambiar el nombre de muchos archivos, y ver qué ocupa el espacio de una carpeta y enviarlo a la papelera (estas dos, solo en Linux y Windows).
-- **Imágenes y video:** comprimir, cambiar de tamaño y convertir (JPEG, PNG, WebP; lee también GIF, BMP, TIFF, ICO y SVG, y HEIC en Android), ver o quitar los metadatos sin tocar los píxeles, leer el texto de una imagen, y descargar un video público o una lista de YouTube y otros sitios, o solo su audio. De tus videos: hacer un GIF, recortarlos y sacar su audio en MP3 o M4A.
+- **Imágenes y video:** comprimir, cambiar de tamaño y convertir (JPEG, PNG, WebP; lee también GIF, BMP, TIFF, ICO y SVG, y HEIC en Android), ver o quitar los metadatos sin tocar los píxeles, leer el texto de una imagen, y descargar un video público o una lista de YouTube y otros sitios, o solo su audio. De tus videos: hacer un GIF, recortarlos y sacar su audio en MP3 o M4A. En Linux, traducir al español lo que suena en el equipo en inglés, sin conexión y con un componente aparte que se descarga al pedirlo.
 - **Web:** códigos HTTP, cURL a código y User-Agent.
 - **Red:** enviar archivos y texto entre el PC y el teléfono, IP local y pública, dispositivos de la red, cliente HTTP, consulta DNS, ping y traceroute (este solo en Linux y Windows), probar puertos, encender un equipo (Wake-on-LAN) y calculadora IP/CIDR.
 - **DevOps:** Secrets de Kubernetes, `.env` y ConfigMap, `docker run` a Compose y chmod.

@@ -1,31 +1,17 @@
-//! Captura de lo que suena, hablando directamente con PulseAudio o PipeWire: no necesita
-//! programas ni librerías en el sistema.
+//! Talks to PulseAudio or PipeWire by itself: it does not need programs or libraries of the system.
 
 use std::ffi::CString;
 use std::io::{BufReader, Read};
 use std::os::unix::net::UnixStream;
 use std::sync::mpsc::Sender;
-use std::time::Duration;
 
 use anyhow::{Context, Result};
 use pulseaudio::protocol::{self, Command};
 
-pub const RATE: usize = 16_000;
+use super::RATE;
 
-/// Lee sin parar y manda muestras mono. Si se corta (reinicio del audio), vuelve a conectar.
-/// Sin `device` sigue a la salida predeterminada.
-pub fn capture(device: Option<String>, out: Sender<Vec<f32>>, on_error: impl Fn(String)) {
-    loop {
-        match record(device.as_deref(), &out) {
-            Ok(()) => return,
-            Err(e) => on_error(format!("Sin audio: {e:#}")),
-        }
-        std::thread::sleep(Duration::from_secs(1));
-    }
-}
-
-fn record(device: Option<&str>, out: &Sender<Vec<f32>>) -> Result<()> {
-    let path = pulseaudio::socket_path_from_env().context("no encuentro PulseAudio ni PipeWire")?;
+pub fn record(device: Option<&str>, out: &Sender<Vec<f32>>) -> Result<()> {
+    let path = pulseaudio::socket_path_from_env().context("no se encuentra PulseAudio ni PipeWire")?;
     let mut sock = BufReader::new(UnixStream::connect(path)?);
     let cookie = pulseaudio::cookie_path_from_env().and_then(|p| std::fs::read(p).ok()).unwrap_or_default();
     let max = protocol::MAX_VERSION;
@@ -35,12 +21,12 @@ fn record(device: Option<&str>, out: &Sender<Vec<f32>>) -> Result<()> {
     let version = max.min(reply.version);
 
     let mut props = protocol::Props::new();
-    props.set(protocol::Prop::ApplicationName, CString::new("Traductor")?);
+    props.set(protocol::Prop::ApplicationName, CString::new("Tools")?);
     protocol::write_command_message(sock.get_mut(), 1, &Command::SetClientName(props), version)?;
     protocol::read_reply_message::<protocol::SetClientNameReply>(&mut sock, version)?;
 
     let mut props = protocol::Props::new();
-    props.set(protocol::Prop::MediaName, CString::new("Traductor")?);
+    props.set(protocol::Prop::MediaName, CString::new("Tools")?);
     let params = protocol::RecordStreamParams {
         source_name: Some(CString::new(device.unwrap_or("@DEFAULT_MONITOR@"))?),
         sample_spec: protocol::SampleSpec {
@@ -68,7 +54,7 @@ fn record(device: Option<&str>, out: &Sender<Vec<f32>>) -> Result<()> {
         buf.resize(desc.length as usize, 0);
         sock.read_exact(&mut buf)?;
         if desc.channel == u32::MAX {
-            // Un aviso del servidor. Solo importa si cerró la captura.
+            // A notice of the server. It only matters if it closed the capture.
             if let Ok((_, Command::RecordStreamKilled(_))) =
                 Command::read_tag_prefixed(&mut std::io::Cursor::new(&buf), version)
             {

@@ -1,5 +1,5 @@
-//! ggml enlaza con libvulkan. Aquí se carga a mano para que la app también arranque en equipos
-//! que no la tienen: en ese caso ggml ve un Vulkan antiguo, lo descarta y se usa la CPU.
+//! ggml links to libvulkan. Here it is loaded by hand, so that the program also starts in computers without it:
+//! then ggml sees an old Vulkan, leaves it, and the processor is used.
 
 use std::ffi::{CStr, c_char, c_void};
 use std::sync::OnceLock;
@@ -7,12 +7,12 @@ use std::sync::OnceLock;
 use whisper_rs::whisper_rs_sys as sys;
 
 pub struct Gpu {
-    /// Su posición entre las gráficas, como las cuenta whisper.cpp.
+    /// Its place among the graphics cards, as whisper.cpp counts them.
     pub index: i32,
     pub name: String,
 }
 
-/// La primera tarjeta dedicada. Las integradas no cuentan: tardan más que el procesador.
+/// The first dedicated card. Those inside the processor do not count: they are slower than it.
 pub fn dedicated_gpu() -> Option<Gpu> {
     let mut index = 0;
     for i in 0..unsafe { sys::ggml_backend_dev_count() } {
@@ -31,7 +31,7 @@ pub fn dedicated_gpu() -> Option<Gpu> {
     None
 }
 
-/// Función de libvulkan, o nulo si no está en el sistema.
+/// Function of libvulkan, or null if the system does not have it.
 fn symbol(name: &CStr) -> *mut c_void {
     static LIB: OnceLock<usize> = OnceLock::new();
     let lib = *LIB.get_or_init(|| unsafe {
@@ -40,15 +40,15 @@ fn symbol(name: &CStr) -> *mut c_void {
     if lib == 0 { std::ptr::null_mut() } else { unsafe { libc::dlsym(lib as _, name.as_ptr()) } }
 }
 
-/// Define una función de Vulkan que llama a la del sistema.
+/// Defines a function of Vulkan that calls the one of the system.
 macro_rules! forward {
     ($name:ident, $symbol:literal, ($($arg:ident: $type:ty),*)) => {
         #[unsafe(no_mangle)]
         unsafe extern "system" fn $name($($arg: $type),*) {
             static REAL: OnceLock<usize> = OnceLock::new();
             let real = *REAL.get_or_init(|| symbol($symbol) as usize);
-            // Solo se llama con un dispositivo ya abierto, así que la librería está.
-            assert!(real != 0, "falta una función de Vulkan");
+            // Only called with an open device, so the library is there.
+            assert!(real != 0, "a function of Vulkan is missing");
             let real: unsafe extern "system" fn($($type),*) = unsafe { std::mem::transmute(real) };
             unsafe { real($($arg),*) }
         }

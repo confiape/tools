@@ -1,4 +1,4 @@
-//! Corta el audio en frases con el detector de voz Silero que trae whisper.cpp.
+//! Cuts the sound in phrases with Silero, the finder of voices that whisper.cpp has.
 
 use std::collections::VecDeque;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
@@ -10,21 +10,21 @@ use whisper_rs::{WhisperVadContext, WhisperVadContextParams};
 
 use crate::audio::RATE;
 
-const FRAME: usize = 512; // 32 ms, el paso de Silero
-const BLOCK: usize = 4; // pasos que se analizan juntos
-const CONTEXT: usize = 32; // pasos anteriores que se le dan como contexto
+const FRAME: usize = 512; // 32 ms, the step of Silero
+const BLOCK: usize = 4; // steps that are looked at together
+const CONTEXT: usize = 32; // steps before, which it gets as context
 
 const fn frames(ms: usize) -> usize {
     ms * RATE / 1000 / FRAME
 }
 
-const PAUSE: usize = frames(900); // silencio que cierra una frase
-const LONG: usize = frames(7_000); // a partir de aquí basta una pausa corta
+const PAUSE: usize = frames(900); // silence that closes a phrase
+const LONG: usize = frames(7_000); // from here, a short pause is enough
 const SHORT_PAUSE: usize = frames(350);
-const MAX: usize = frames(14_000); // corte obligado
-const MIN_VOICE: usize = frames(250); // menos voz que esto es ruido
-const PARTIAL: usize = frames(1_000); // cada cuánto se refresca la frase en curso
-const BEFORE: usize = frames(320); // audio previo, para no perder la primera sílaba
+const MAX: usize = frames(14_000); // cut in any case
+const MIN_VOICE: usize = frames(250); // less voice than this is noise
+const PARTIAL: usize = frames(1_000); // how often the current phrase is written again
+const BEFORE: usize = frames(320); // sound before, not to lose the first syllable
 
 #[derive(Default)]
 pub struct Work {
@@ -32,7 +32,7 @@ pub struct Work {
     pub partial: Option<Vec<f32>>,
 }
 
-/// Lo que falta por transcribir. Solo se guarda el último texto provisional.
+/// What is left to transcribe. Of the phrase that goes on, only the last version.
 #[derive(Clone, Default)]
 pub struct Queue(Arc<(Mutex<Work>, Condvar)>);
 
@@ -75,16 +75,16 @@ impl Vad {
         let mut params = WhisperVadContextParams::new();
         params.set_n_threads(1);
         params.set_use_gpu(false);
-        let ctx = WhisperVadContext::new(model, params).map_err(|e| anyhow!("detector de voz: {e}"))?;
+        let ctx = WhisperVadContext::new(model, params).map_err(|e| anyhow!("el modelo que detecta la voz no se puede usar: {e}"))?;
         Ok(Self { ctx, history: vec![0.0; CONTEXT * FRAME] })
     }
 
-    /// Probabilidad de voz de cada paso del bloque.
+    /// How likely it is that each step of the block has a voice.
     fn probabilities(&mut self, block: &[f32]) -> [f32; BLOCK] {
         self.history.drain(..block.len());
         self.history.extend_from_slice(block);
         let mut out = [0.0; BLOCK];
-        // En silencio no hace falta gastar procesador.
+        // Silence does not need work.
         let quiet = block.iter().all(|s| s.abs() < 0.001);
         if !quiet && self.ctx.detect_speech(&self.history).is_ok() {
             let probs = self.ctx.probabilities();
@@ -138,7 +138,7 @@ impl Segmenter {
         if p.silence >= PAUSE || (len >= LONG && p.silence >= SHORT_PAUSE) {
             self.close();
         } else if len >= MAX {
-            // Sin pausas: corta por el punto más débil de los últimos 3 segundos.
+            // Without pauses: at the weakest point of the last 3 seconds.
             let from = len - frames(3_000);
             let cut = (from..len).min_by(|a, b| p.probs[*a].total_cmp(&p.probs[*b])).unwrap_or(from);
             let audio = p.audio.split_off(cut * FRAME);
@@ -171,7 +171,7 @@ pub fn run(vad_model: &str, input: Receiver<Vec<f32>>, queue: Queue) -> Result<(
     loop {
         match input.recv_timeout(Duration::from_millis(400)) {
             Ok(samples) => pending.extend(samples),
-            // La salida se suspendió: cuenta como silencio, para cerrar la frase abierta.
+            // The output sleeps: it counts as silence, to close the open phrase.
             Err(RecvTimeoutError::Timeout) if seg.phrase.is_some() => {
                 pending.resize(pending.len() + RATE * 4 / 10, 0.0);
             }
@@ -185,5 +185,44 @@ pub fn run(vad_model: &str, input: Receiver<Vec<f32>>, queue: Queue) -> Result<(
                 seg.step(frame, prob);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Feeds steps with these likelihoods, and gives the length in steps of each closed phrase, and whether one is open.
+    fn cut(steps: &[(usize, f32)]) -> (Vec<usize>, bool) {
+        let queue = Queue::default();
+        let mut segmenter = Segmenter { queue: queue.clone(), before: VecDeque::new(), phrase: None };
+        for (count, prob) in steps {
+            for _ in 0..*count {
+                segmenter.step(&[0.1; FRAME], *prob);
+            }
+        }
+        let lengths = queue.0.0.lock().unwrap().finals.iter().map(|(audio, _)| audio.len() / FRAME).collect();
+        (lengths, segmenter.phrase.is_some())
+    }
+
+    #[test]
+    fn closes_with_a_pause() {
+        // With the sound before the voice, and the pause.
+        assert_eq!(cut(&[(50, 0.0), (60, 0.9), (PAUSE, 0.0)]), (vec![BEFORE - 1 + 60 + PAUSE], false));
+        assert_eq!(cut(&[(60, 0.9), (PAUSE - 1, 0.0)]), (vec![], true));
+        // A long one needs less.
+        assert_eq!(cut(&[(LONG, 0.9), (SHORT_PAUSE, 0.0)]).0.len(), 1);
+    }
+
+    #[test]
+    fn forgets_noises() {
+        assert_eq!(cut(&[(3, 0.9), (PAUSE, 0.0)]), (vec![], false));
+        assert_eq!(cut(&[(500, 0.4)]), (vec![], false));
+    }
+
+    #[test]
+    fn cuts_who_never_stops() {
+        let (lengths, is_open) = cut(&[(MAX - 40, 0.9), (1, 0.5), (39, 0.9)]);
+        assert_eq!((lengths, is_open), (vec![MAX - 40], true), "at the weakest point");
     }
 }

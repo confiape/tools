@@ -1,23 +1,23 @@
+# The program that translates the sound of the computer. It is not in the workspace: it needs C++ and Vulkan to
+# compile, and the application downloads it already made. See docs/decisiones/traductor.md.
+[workspace]
+
 [package]
-name = "traductor"
-description = "Subtítulos en español del audio en inglés que suena en el PC, todo en local"
-version = "0.2.0"
+name = "tools-listener"
+description = "Listens to the sound of the computer in English, and writes it in Spanish"
+version = "0.1.0"
 edition = "2024"
-build = "build.rs"
+publish = false
 
 [dependencies]
 anyhow = "1"
 ct2rs = { version = "0.12", default-features = false, features = ["ruy", "sentencepiece"] }
+serde_json = "1"
+whisper-rs = { version = "0.16", features = ["raw-api", "vulkan"] }
+
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 pulseaudio = "0.3"
-sha2 = "0.10"
-slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit-x11", "renderer-software", "unstable-winit-030"] }
-ureq = "3"
-whisper-rs = { version = "0.16", features = ["raw-api", "vulkan"] }
-x11rb = "0.13"
-
-[build-dependencies]
-slint-build = "=1.19.1"
 
 [profile.release]
 lto = true

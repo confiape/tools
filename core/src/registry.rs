@@ -343,6 +343,15 @@ pub const TOOLS: &[Tool] = &[
         keywords: &["mp3", "m4a", "sonido", "convertir audio", "video a mp3", "musica", "wav a mp3", "opus a mp3", "extract audio"],
         show: tools::media_files::audio,
     },
+    #[cfg(target_os = "linux")]
+    Tool {
+        id: "listener",
+        name: "Traducir lo que suena",
+        description: "El sonido del equipo, de inglés a español",
+        category: "media",
+        keywords: &["traductor", "traducir", "subtitulos", "ingles", "español", "transcribir", "audio", "reunion", "translate", "subtitles", "whisper"],
+        show: tools::listener::show,
+    },
     Tool {
         id: "video-download",
         name: "Descargar video",
@@ -577,6 +586,8 @@ mod tests {
             ("abrir excel", "sheet-view"),
             ("excel a csv", "sheet-view"),
             ("abrir word", "word-view"),
+            #[cfg(target_os = "linux")]
+            ("traductor", "listener"),
             ("word a pdf", "office-pdf"),
             ("excel a pdf", "office-pdf"),
             ("zip", "archive"),

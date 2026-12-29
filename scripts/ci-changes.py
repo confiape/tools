@@ -20,6 +20,8 @@ RULES = [
     ("app/*", ALL),
     # `smoke` only opens the window.
     ("cli/*", {"test", "clippy"}),
+    # It is not in the workspace, and it is made by hand.
+    ("listener/*", set()),
     ("docs/*", set()),
     (".claude/*", set()),
     ("*.md", set()),
@@ -42,6 +44,7 @@ RULES = [
     ("scripts/android.sh", set()),
     ("scripts/isolated-network.sh", set()),
     ("scripts/licenses.py", set()),
+    ("scripts/listener.sh", set()),
     ("scripts/linux.sh", set()),
     ("scripts/ocr-models.py", set()),
     ("scripts/setup.ps1", set()),

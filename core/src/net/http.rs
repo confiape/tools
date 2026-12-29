@@ -1,6 +1,6 @@
 //! One HTTP request, with limits on what the server can make this program keep.
 
-use std::io::{ErrorKind, Read};
+use std::io::{ErrorKind, Read, Write};
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
@@ -196,6 +196,37 @@ pub fn send(request: &Request, limit: usize, stop: &Stop, progress: &dyn Fn(usiz
         _ => "HTTP/1.1",
     };
     Ok(Response { status: response.status().as_u16(), version, url: last_url, headers, body, cut, first, total: start.elapsed() })
+}
+
+/// Writes the bytes of a file of the web from `from` up to before `to`. `progress` gets how many were written.
+/// Gives the status when the server does not send them. What was written stays, also with an error.
+pub fn fetch(url: &str, from: u64, to: u64, out: &mut dyn Write, stop: &Stop, progress: &dyn Fn(u64)) -> Result<Option<u16>> {
+    let request = Request { follow: true, timeout: Duration::from_secs(120), ..Request::get(url) };
+    let agent = agent(&request);
+    let closer = agent.clone();
+    stop.on_set(move || closer.shutdown());
+    let failed = |error: &ureq::Error| if stop.is_set() { Error::new("Cancelado") } else { explain(error, &request) };
+    let mut response = agent.get(url).header("Range", format!("bytes={from}-{}", to.saturating_sub(1))).call().map_err(|error| failed(&error))?;
+    let status = response.status().as_u16();
+    // Without the range, it sends everything from the start.
+    if status != 206 && !(status == 200 && from == 0) {
+        return Ok(Some(status));
+    }
+    let mut reader = response.body_mut().as_reader().take(to - from);
+    let mut buffer = vec![0; 128 * 1024];
+    let mut done = 0;
+    while done < to - from {
+        let count = match reader.read(&mut buffer) {
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(_) if stop.is_set() => return Err(Error::new("Cancelado")),
+            Ok(0) | Err(_) => return Err(Error::new("La descarga se cortó")),
+            Ok(count) => count,
+        };
+        out.write_all(&buffer[..count]).map_err(|error| Error::new(format!("No se pudo guardar: {}", crate::files::disk::explain(&error))))?;
+        done += count as u64;
+        progress(done);
+    }
+    Ok(None)
 }
 
 fn is_timeout(error: &std::io::Error) -> bool {

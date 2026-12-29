@@ -45,6 +45,9 @@ páginas y la memoria.
 `office.py CARPETA` prueba «Word y Excel a PDF» y «Ver Word» con los `.docx` y `.xlsx` de una carpeta. Descarga el conversor de internet
 (34 MB); con `NET=0` usa el que ya descargó. No está en el CI.
 
+`listener.py VOZ.wav` prueba «Traducir lo que suena» con el motor y los modelos reales, que tienen que estar en su carpeta, o se descargan con
+`NET=1` (unos 830 MB). `sound.sh` le da un servidor de sonido propio, con PipeWire y WirePlumber. No está en el CI.
+
 `mini.py` prueba la miniventana en X11, y `mini_gnome.py` en GNOME con Wayland (con `gnome.sh`): sitio, arrastrar, quedarse encima,
 copiar y escala. Necesitan el programa con `--features inspect`, porque esa ventana no tiene accesibilidad en Linux.
 `STRACE=1` comprueba además que sin la IP pública no sale nada a la red:

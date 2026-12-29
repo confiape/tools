@@ -1,8 +1,7 @@
-//! Del audio al texto en español: Whisper transcribe y Opus-MT traduce.
+//! From the sound to the text in Spanish: Whisper transcribes and Opus-MT translates.
 
 use std::path::Path;
 use std::sync::mpsc;
-use std::time::Duration;
 
 use anyhow::{Result, anyhow};
 use ct2rs::tokenizers::sentencepiece::Tokenizer;
@@ -11,89 +10,51 @@ use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextPar
 
 use crate::segment::{self, Job, Queue};
 use crate::vulkan::{self, Gpu};
-use crate::{Options, audio, models};
+use crate::{Event, Options, audio, emit, leave};
 
-pub enum Event {
-    Status(String),
-    /// De 0 a 1; `None` al terminar.
-    Progress(Option<f32>),
-    Partial {
-        es: String,
-    },
-    Final {
-        es: String,
-        en: String,
-        delay: Duration,
-    },
-}
-
-pub fn run(options: Options, emit: impl Fn(Event) + Clone + Send + 'static) {
-    if let Err(e) = try_run(options, emit.clone()) {
-        emit(Event::Progress(None));
-        emit(Event::Status(format!("Error: {e:#}")));
-    }
-}
-
-fn try_run(options: Options, emit: impl Fn(Event) + Clone + Send + 'static) -> Result<()> {
-    emit(Event::Status("Preparando…".into()));
+/// Only ends with an error.
+pub fn run(options: Options) -> Result<()> {
     let gpu = if options.cpu { None } else { vulkan::dedicated_gpu() };
-    let speech =
-        if gpu.is_some() && !options.light { &models::WHISPER_LARGE } else { &models::WHISPER_SMALL };
-
-    let dir = models::dir()?;
-    let mut needed = vec![speech, &models::VAD];
-    needed.extend(&models::OPUS);
-    let mut last = 0;
-    models::ensure(&dir, &needed, |done, total| {
-        // Un aviso por MB, para no saturar la ventana.
-        if done >> 20 != last {
-            last = done >> 20;
-            emit(Event::Status(format!("Descargando modelos: {last} de {} MB (solo esta vez)", total >> 20)));
-            emit(Event::Progress(Some(done as f32 / total as f32)));
-        }
-    })?;
-    emit(Event::Progress(None));
-    emit(Event::Status("Cargando modelos…".into()));
-
-    let mut whisper = Whisper::new(&dir.join(speech.file), gpu.as_ref())?;
-    let opus = Opus::new(&dir.join("opus-en-es"))?;
-    // Una pasada en vacío, para que la primera frase no tarde.
+    let mut whisper = Whisper::new(&options.speech, gpu.as_ref())?;
+    let opus = Opus::new(&options.translator)?;
+    // Once with silence, so that the first phrase is not slower.
     whisper.transcribe(&[0.0; audio::RATE], false)?;
-
-    // Devuelve al sistema lo que solo hizo falta para cargar.
+    // Gives back what only loading needed.
     #[cfg(target_env = "gnu")]
+    // SAFETY: it only touches the free memory.
     unsafe {
         libc::malloc_trim(0)
     };
 
-    let (tx, rx) = mpsc::channel();
+    let (sound, input) = mpsc::channel();
     let queue = Queue::default();
-    let vad = dir.join(models::VAD.file);
+    let voice = options.voice.to_string_lossy().into_owned();
     std::thread::spawn({
-        let (queue, emit) = (queue.clone(), emit.clone());
+        let queue = queue.clone();
         move || {
-            if let Err(e) = segment::run(&vad.to_string_lossy(), rx, queue) {
-                emit(Event::Status(format!("Error: {e:#}")));
+            if let Err(error) = segment::run(&voice, input, queue) {
+                emit(Event::Error(format!("{error:#}")));
+                leave(1);
             }
         }
     });
-    std::thread::spawn({
-        let emit = emit.clone();
-        move || audio::capture(options.device, tx, |e| emit(Event::Status(e)))
-    });
-    let place = gpu.map_or("procesador".into(), |g| g.name);
-    emit(Event::Status(format!("Escuchando · {place}")));
+    match &options.file {
+        Some(file) => audio::play(file, sound)?,
+        None => drop(std::thread::spawn(move || audio::capture(options.device, sound))),
+    }
+    emit(Event::Ready { gpu: gpu.map(|gpu| gpu.name) });
 
     loop {
         match queue.next() {
             Job::Final(audio, closed) => {
                 let en = whisper.transcribe(&audio, true)?;
                 let es = opus.translate(&en, true)?;
+                // Also when it is empty: what was shown of it was a noise.
                 emit(Event::Final { es, en, delay: closed.elapsed() });
             }
             Job::Partial(audio) => {
                 let es = opus.translate(&whisper.transcribe(&audio, false)?, false)?;
-                // Si la frase ya se cerró, la versión buena viene de camino.
+                // If the phrase was closed in the meantime, the good version is on its way.
                 if !es.is_empty() && !queue.has_finals() {
                     emit(Event::Partial { es });
                 }
@@ -116,8 +77,8 @@ impl Whisper {
         let mut params = WhisperContextParameters::new();
         params.use_gpu(gpu.is_some()).gpu_device(gpu.map_or(0, |g| g.index)).flash_attn(true);
         let ctx = WhisperContext::new_with_params(model, params)
-            .map_err(|e| anyhow!("no se pudo cargar el modelo de voz: {e}"))?;
-        let state = ctx.create_state().map_err(|e| anyhow!("modelo de voz: {e}"))?;
+            .map_err(|e| anyhow!("el modelo de voz no se puede usar: {e}"))?;
+        let state = ctx.create_state().map_err(|e| anyhow!("el modelo de voz no se puede usar: {e}"))?;
         Ok(Self { state, on_cpu: gpu.is_none() })
     }
 
@@ -136,24 +97,24 @@ impl Whisper {
         params.set_print_timestamps(false);
         params.set_n_threads(threads() as i32);
 
-        // Whisper no acepta menos de un segundo.
+        // Whisper does not take less than a second.
         let mut padded = audio.to_vec();
         padded.resize(audio.len().max(audio::RATE * 11 / 10), 0.0);
         if self.on_cpu && !careful {
-            // Whisper analiza siempre 30 s (1500 pasos), que en el procesador es casi todo el tiempo.
-            // Limitarlo al largo real pierde precisión, así que solo se hace con el texto provisional.
+            // Whisper always looks at 30 s (1500 steps), which in the processor is nearly all the time. With only
+            // the real length it makes more mistakes, so it is just for the text that will change.
             let steps = padded.len() * 50 / audio::RATE + 128;
             params.set_audio_ctx(steps.next_multiple_of(64).min(1500) as i32);
         }
-        self.state.full(params, &padded).map_err(|e| anyhow!("al transcribir: {e}"))?;
+        self.state.full(params, &padded).map_err(|e| anyhow!("no se pudo transcribir: {e}"))?;
 
         let mut text = String::new();
         for segment in self.state.as_iter() {
             if segment.no_speech_probability() < 0.6 {
-                text += &segment.to_str_lossy().map_err(|e| anyhow!("al transcribir: {e}"))?;
+                text += &segment.to_str_lossy().map_err(|e| anyhow!("no se pudo transcribir: {e}"))?;
             }
         }
-        // Descarta "[Music]", "(applause)" y parecidos.
+        // Leaves out "[Music]", "(applause)" and the like.
         let text = text.trim();
         let noise =
             (text.starts_with('[') && text.ends_with(']')) || (text.starts_with('(') && text.ends_with(')'));
@@ -161,7 +122,7 @@ impl Whisper {
     }
 }
 
-/// La configuración del modelo ya añade el fin de frase; el de la librería sobraría.
+/// The settings of the model already add the end of the phrase, so the one of the library is taken out.
 struct Tokens(Tokenizer);
 
 impl ct2rs::Tokenizer for Tokens {
@@ -205,7 +166,7 @@ impl Opus {
     }
 }
 
-/// Parte por frases: el modelo está entrenado con frases sueltas.
+/// The model learned with one sentence at a time.
 fn sentences(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;

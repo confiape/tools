@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::os::fd::RawFd;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -15,6 +16,7 @@ use zbus::zvariant::{OwnedValue, Value};
 use super::signal::{self, Shortcut, Signal};
 
 pub mod floating;
+pub mod panel;
 mod portal;
 mod tray;
 mod wayland;
@@ -157,11 +159,30 @@ pub fn set_tray(on: bool, patience: Duration) {
 
 /// The mark in the menu of the icon.
 pub fn mark_mini(on: bool) {
-    if tray::IS_MINI_ON.swap(on, std::sync::atomic::Ordering::SeqCst) != on
+    mark(tray::MINI, &tray::IS_MINI_ON, on);
+}
+
+pub fn mark_panel(on: bool) {
+    mark(tray::PANEL, &tray::IS_PANEL_ON, on);
+}
+
+fn mark(entry: i32, place: &AtomicBool, on: bool) {
+    if place.swap(on, Ordering::SeqCst) != on
         && let Some(Some(bus)) = BUS.get()
     {
-        async_io::block_on(tray::update_menu(bus.inner()));
+        async_io::block_on(tray::update_menu(bus.inner(), entry));
     }
+}
+
+/// Becomes a new start of the program, which opens this page. Returns only if it cannot.
+pub fn restart(page: &str) {
+    use std::os::unix::process::CommandExt;
+    if let Some(Some(bus)) = BUS.get() {
+        // The new one must not take this one for another that is open.
+        let _ = bus.release_name(NAME);
+    }
+    let error = std::process::Command::new("/proc/self/exe").args((!page.is_empty()).then_some(page)).exec();
+    eprintln!("tools-slint: {error}");
 }
 
 /// On Wayland the system asks the user and decides the keys.
@@ -250,6 +271,9 @@ const SECRET_FORMATS: [&str; 1] = ["x-kde-passwordManagerHint"];
 
 /// Gives the keyboard to a window that is on the screen.
 pub fn activate(window: &slint::Window, token: Option<&str>) {
+    if panel::is_panel() {
+        return panel::focus_panel(window);
+    }
     if is_wayland() {
         if let Some(token) = token {
             wayland::activate(window, token);

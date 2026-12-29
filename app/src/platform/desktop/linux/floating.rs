@@ -14,6 +14,8 @@ use i_slint_core::platform::{Clipboard, Platform, WindowAdapter, WindowEvent};
 use i_slint_core::renderer::Renderer;
 use i_slint_core::window::{WindowAdapterInternal, WindowProperties};
 use slint::platform::PointerEventButton;
+use slint::winit_030::winit::event_loop::EventLoop;
+use slint::winit_030::winit::platform::x11::{EventLoopBuilderExtX11, WindowAttributesExtX11, WindowType};
 use slint::platform::software_renderer::{PremultipliedRgbaColor, RepaintBufferType, SoftwareRenderer, TargetPixel};
 use slint::{LogicalPosition, LogicalSize, PhysicalPosition, PhysicalSize, PlatformError, Timer, Window, WindowPosition, WindowSize};
 use x11rb::connection::{Connection, RequestConnection};
@@ -23,14 +25,16 @@ use x11rb::protocol::xproto::{AtomEnum, ClientMessageEvent, ConfigureWindowAux, 
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
+use super::panel;
 use crate::platform::Area;
 use crate::platform::signal::{self, Signal};
 
 x11rb::atom_manager! {
-    Atoms: AtomsCookie {
+    pub Atoms: AtomsCookie {
         CLIPBOARD, TARGETS, WM_PROTOCOLS, WM_DELETE_WINDOW, UTF8_STRING, _MOTIF_WM_HINTS, _NET_WM_NAME, _NET_WM_PID,
         _NET_WM_STATE, _NET_WM_STATE_ABOVE, _NET_WM_STATE_STICKY, _NET_WM_STATE_SKIP_TASKBAR, _NET_WM_STATE_SKIP_PAGER,
-        _NET_WM_DESKTOP, _NET_WM_WINDOW_TYPE, _NET_WM_WINDOW_TYPE_UTILITY, _NET_WM_MOVERESIZE, _NET_WORKAREA, _NET_DESKTOP_GEOMETRY,
+        _NET_WM_DESKTOP, _NET_WM_WINDOW_TYPE, _NET_WM_WINDOW_TYPE_UTILITY, _NET_WM_WINDOW_TYPE_DOCK, _NET_WM_MOVERESIZE, _NET_WORKAREA, _NET_DESKTOP_GEOMETRY,
+        _NET_CURRENT_DESKTOP, _NET_WM_STRUT, _NET_WM_STRUT_PARTIAL,
     }
 }
 
@@ -44,7 +48,12 @@ thread_local! {
 
 /// Before the first window.
 pub fn prepare() -> Result<(), PlatformError> {
-    slint::platform::set_platform(Box::new(Desktop(i_slint_backend_winit::Backend::new()?))).map_err(|error| PlatformError::Other(error.to_string()))?;
+    let mut events = EventLoop::with_user_event();
+    if panel::is_panel() {
+        events.with_x11();
+    }
+    let backend = i_slint_backend_winit::Backend::builder().with_event_loop_builder(events).with_window_attributes_hook(|window| if panel::is_panel() { window.with_x11_window_type(vec![WindowType::Dock]) } else { window });
+    slint::platform::set_platform(Box::new(Desktop(backend.build()?))).map_err(|error| PlatformError::Other(error.to_string()))?;
     // Desktops look for the icon and the name with it.
     slint::set_xdg_app_id(super::APPLICATION)
 }
@@ -146,10 +155,10 @@ fn is_little() -> bool {
 }
 
 /// The desktop tells how large things are as the resolution of the letters.
-fn scale_of(connection: &RustConnection) -> f32 {
+pub fn scale_of(connection: &RustConnection) -> Option<f32> {
     let base = x11rb::resource_manager::new_from_resource_manager(connection).ok().flatten();
     let dots = base.and_then(|base| base.get_value::<f32>("Xft.dpi", "").ok().flatten());
-    dots.map_or(1.0, |dots| (dots / 96.0).clamp(0.5, 4.0))
+    dots.map(|dots| (dots / 96.0).clamp(0.5, 4.0))
 }
 
 impl Floating {
@@ -161,7 +170,7 @@ impl Floating {
         }
         let atoms = Atoms::new(&connection)?.reply()?;
         connection.prefetch_maximum_request_bytes();
-        let scale = scale_of(&connection);
+        let scale = scale_of(&connection).unwrap_or(1.0);
         let floating = Rc::new_cyclic(|own: &Weak<Self>| Self {
             window: Window::new(own.clone()),
             renderer: SoftwareRenderer::new_with_repaint_buffer_type(RepaintBufferType::ReusedBuffer),
@@ -407,28 +416,36 @@ impl Floating {
 
     /// The parts of the screens that windows can use.
     fn areas(&self) -> Result<Vec<Area>, Box<dyn std::error::Error>> {
-        let monitors = self.connection.randr_get_monitors(self.root, true)?.reply()?.monitors;
-        let mut areas: Vec<_> = monitors.iter().map(|monitor| (!monitor.primary, Area { x: monitor.x.into(), y: monitor.y.into(), width: monitor.width.into(), height: monitor.height.into() })).collect();
-        // The one of the user first.
-        areas.sort_by_key(|area| area.0);
-        let mut areas: Vec<Area> = areas.into_iter().map(|area| area.1).collect();
-        let numbers = |property, count| -> Result<Vec<u32>, Box<dyn std::error::Error>> {
-            let answer = self.connection.get_property(false, self.root, property, AtomEnum::CARDINAL, 0, count)?.reply()?;
-            Ok(answer.value32().map(Iterator::collect).unwrap_or_default())
-        };
+        let mut areas = monitors(&self.connection, self.root)?;
         // A single one for all the screens, so it only tells the edges of the desktop.
-        if let &[x, y, width, height] = &*numbers(self.atoms._NET_WORKAREA, 4)? {
-            // KDE tells both without the scale that its X programs have to apply.
-            let whole = self.connection.get_geometry(self.root)?.reply()?.width;
-            let scale = numbers(self.atoms._NET_DESKTOP_GEOMETRY, 2)?.first().map_or(1.0, |&told| (f64::from(whole) / f64::from(told.max(1))).max(1.0));
-            let [x, y, width, height] = [x, y, width, height].map(|length| (f64::from(length) * scale) as i32);
-            let work = Area { x, y, width, height };
+        if let Some(work) = work_area(&self.connection, self.root, &self.atoms)? {
             for area in &mut areas {
                 *area = area.common(work).unwrap_or(*area);
             }
         }
         Ok(areas)
     }
+}
+
+/// The screens, the one of the user first.
+pub fn monitors(connection: &RustConnection, root: u32) -> Result<Vec<Area>, Box<dyn std::error::Error>> {
+    let mut monitors = connection.randr_get_monitors(root, true)?.reply()?.monitors;
+    monitors.sort_by_key(|monitor| !monitor.primary);
+    Ok(monitors.iter().map(|monitor| Area { x: monitor.x.into(), y: monitor.y.into(), width: monitor.width.into(), height: monitor.height.into() }).collect())
+}
+
+/// The part of the whole desktop without its bars, if it tells.
+pub fn work_area(connection: &RustConnection, root: u32, atoms: &Atoms) -> Result<Option<Area>, Box<dyn std::error::Error>> {
+    let numbers = |property, count| -> Result<Vec<u32>, Box<dyn std::error::Error>> {
+        let answer = connection.get_property(false, root, property, AtomEnum::CARDINAL, 0, count)?.reply()?;
+        Ok(answer.value32().map(Iterator::collect).unwrap_or_default())
+    };
+    let &[x, y, width, height] = &*numbers(atoms._NET_WORKAREA, 4)? else { return Ok(None) };
+    // KDE tells both without the scale that its X programs have to apply.
+    let whole = connection.get_geometry(root)?.reply()?.width;
+    let scale = numbers(atoms._NET_DESKTOP_GEOMETRY, 2)?.first().map_or(1.0, |&told| (f64::from(whole) / f64::from(told.max(1))).max(1.0));
+    let [x, y, width, height] = [x, y, width, height].map(|length| (f64::from(length) * scale) as i32);
+    Ok(Some(Area { x, y, width, height }))
 }
 
 /// Tells, but does not end the program: the window can be opened again.
@@ -488,7 +505,7 @@ pub fn screens() -> Vec<Area> {
 /// The user can change the size of everything.
 pub fn follow_scale() {
     if let Some(window) = current() {
-        let scale = scale_of(&window.connection);
+        let scale = scale_of(&window.connection).unwrap_or(1.0);
         if (scale - window.window.scale_factor()).abs() > 0.01 {
             window.tell(WindowEvent::ScaleFactorChanged { scale_factor: scale });
             i_slint_core::window::WindowInner::from_pub(&window.window).update_window_properties();

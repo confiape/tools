@@ -24,6 +24,8 @@ mod desktop;
 mod incoming;
 #[cfg(not(target_os = "android"))]
 mod mini;
+#[cfg(not(target_os = "android"))]
+mod panel;
 #[cfg(all(feature = "inspect", target_os = "linux"))]
 pub use desktop::mini_window;
 #[cfg(not(target_os = "android"))]
@@ -89,8 +91,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     }
     let services = Arc::new(Services { settings: Settings::load(platform::config_file()), notify });
+    // A panel is always in its place, also when it starts with the session.
     #[cfg(not(target_os = "android"))]
-    platform::prepare_windows()?;
+    let hidden = {
+        platform::set_panel(services.setting("panel").as_deref() == Some("on") && platform::can_dock());
+        platform::prepare_windows()?;
+        hidden && !platform::is_panel()
+    };
     let window = MainWindow::new()?;
 
     let theme = Theme::get(&window);
@@ -174,10 +181,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
     #[cfg(not(target_os = "android"))]
     let result = if hidden { Ok(()) } else { window.show() }.and_then(|()| slint::run_event_loop_until_quit());
     #[cfg(not(target_os = "android"))]
-    {
+    let again = {
         platform::leave();
-        with(App::close_mini);
-    }
+        with(|app| {
+            app.close_mini();
+            app.desktop.panel.restarts.then(|| app.page().to_owned())
+        })
+    };
     // Closes the open tool too, which stops its work.
     APP.set(None);
     platform::stop_sound();
@@ -185,6 +195,10 @@ pub fn run() -> Result<(), slint::PlatformError> {
     tools_core::files::work::shut_down(Duration::from_secs(5));
     tools_core::tools::video_download::shut_down();
     tools_core::tools::video_download::clean_cache(&*env);
+    #[cfg(not(target_os = "android"))]
+    if let Some(page) = again {
+        platform::restart(&page);
+    }
     result
 }
 
@@ -271,9 +285,9 @@ fn is_enter(before: &str, after: &str) -> bool {
 /// the window itself. The library below does not support it on Wayland.
 #[cfg(not(target_os = "android"))]
 fn accept_files(window: &MainWindow) {
-    use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
+    use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::{ElementState, WindowEvent}};
 
-    let wayland = ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"].iter().any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()));
+    let wayland = ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"].iter().any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty())) && !platform::is_panel();
     ui::App::get(window).set_drops_files(cfg!(windows) || !wayland);
     let weak = window.as_weak();
     let mut is_new = true;
@@ -286,6 +300,17 @@ fn accept_files(window: &MainWindow) {
             // After this event, so that the window library is done with it.
             let is_focused = *is_focused;
             Timer::single_shot(Duration::ZERO, move || with(|app| app.focused(is_focused)));
+        }
+        if platform::is_panel() {
+            match event {
+                WindowEvent::MouseInput { state: ElementState::Pressed, .. } | WindowEvent::Touch(_) => {
+                    if let Some(window) = weak.upgrade() {
+                        platform::focus_panel(window.window());
+                    }
+                }
+                WindowEvent::ScaleFactorChanged { .. } => platform::signal::send(platform::signal::Signal::Screens),
+                _ => {}
+            }
         }
         let dragging = matches!(event, WindowEvent::HoveredFile(_));
         if (dragging || matches!(event, WindowEvent::HoveredFileCancelled | WindowEvent::DroppedFile(_)))

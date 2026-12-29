@@ -15,8 +15,10 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows_sys::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, OpenProcessToken};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey, UnregisterHotKey, VK_SPACE};
-use windows_sys::Win32::UI::Shell::{NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_SETVERSION, NIN_SELECT, NINF_KEY, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW};
+use windows_sys::Win32::UI::Shell::{ABN_FULLSCREENAPP, ABN_POSCHANGED, NIF_ICON, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_SETVERSION, NIN_SELECT, NINF_KEY, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, Shell_NotifyIconW};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+pub mod panel;
 
 use super::signal::{self, Shortcut, Signal};
 use super::{Area, SHORTCUTS, wide};
@@ -33,6 +35,7 @@ const MAX_TOOL: usize = 64;
 const SET_TRAY: u32 = WM_APP;
 const SET_SHORTCUT: u32 = WM_APP + 1;
 const ICON_EVENT: u32 = WM_APP + 2;
+const PANEL_EVENT: u32 = WM_APP + 3;
 /// Enter or space with the icon chosen.
 const KEY_SELECT: u32 = NIN_SELECT | NINF_KEY;
 const RETRY: usize = 1;
@@ -282,13 +285,14 @@ fn change_shortcut(window: HWND, choice: usize) {
 }
 
 fn show_menu(window: HWND, x: i32, y: i32) {
-    let (open, mini, quit) = (wide("Abrir"), wide("Miniventana"), wide("Salir"));
-    let mark = if IS_MINI_ON.load(Ordering::SeqCst) { MF_CHECKED } else { MF_UNCHECKED };
+    let (open, mini, panel, quit) = (wide("Abrir"), wide("Miniventana"), wide("Panel fijo"), wide("Salir"));
+    let mark = |place: &AtomicBool| if place.load(Ordering::SeqCst) { MF_CHECKED } else { MF_UNCHECKED };
     // SAFETY: the texts live until the menu closes, and it is destroyed once.
     let chosen = unsafe {
         let menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING, 1, open.as_ptr());
-        AppendMenuW(menu, MF_STRING | mark, 3, mini.as_ptr());
+        AppendMenuW(menu, MF_STRING | mark(&IS_MINI_ON), 3, mini.as_ptr());
+        AppendMenuW(menu, MF_STRING | mark(&IS_PANEL_ON), 4, panel.as_ptr());
         AppendMenuW(menu, MF_STRING, 2, quit.as_ptr());
         SetMenuDefaultItem(menu, 1, 0);
         // Without this, the menu does not close when something else is clicked.
@@ -303,6 +307,7 @@ fn show_menu(window: HWND, x: i32, y: i32) {
         1 => signal::send(Signal::Show { tool: None, token: None }),
         2 => signal::send(Signal::Quit),
         3 => signal::send(Signal::ToggleMini),
+        4 => signal::send(Signal::TogglePanel),
         _ => {}
     }
 }
@@ -351,6 +356,18 @@ unsafe extern "system" fn answer(window: HWND, message: u32, value: WPARAM, data
             }
             0
         }
+        PANEL_EVENT => {
+            match value as u32 {
+                ABN_POSCHANGED => signal::send(Signal::Screens),
+                ABN_FULLSCREENAPP => signal::send(Signal::Filled(data != 0)),
+                _ => {}
+            }
+            0
+        }
+        WM_DISPLAYCHANGE => {
+            signal::send(Signal::Screens);
+            0
+        }
         WM_COPYDATA => {
             // SAFETY: Windows copied it, and it is valid until this returns.
             let data = unsafe { &*(data as *const COPYDATASTRUCT) };
@@ -369,6 +386,8 @@ unsafe extern "system" fn answer(window: HWND, message: u32, value: WPARAM, data
                 state.patience = Some(Instant::now() + Duration::from_secs(10));
             });
             update_icon(window);
+            // Nor does it know about the panel.
+            signal::send(Signal::Screens);
             0
         }
         // SAFETY: the same values that came.
@@ -378,6 +397,7 @@ unsafe extern "system" fn answer(window: HWND, message: u32, value: WPARAM, data
 
 /// Removes the icon at once. Without this it stays until the mouse goes over it.
 pub fn leave() {
+    panel::undock();
     let window = WINDOW.load(Ordering::SeqCst) as HWND;
     if !window.is_null() {
         remove_icon(window);
@@ -462,11 +482,19 @@ pub fn activate(window: &slint::Window, _token: Option<&str>) {
 }
 
 static IS_MINI_ON: AtomicBool = AtomicBool::new(false);
+static IS_PANEL_ON: AtomicBool = AtomicBool::new(false);
 
 /// The mark in the menu of the icon.
 pub fn mark_mini(on: bool) {
     IS_MINI_ON.store(on, Ordering::SeqCst);
 }
+
+pub fn mark_panel(on: bool) {
+    IS_PANEL_ON.store(on, Ordering::SeqCst);
+}
+
+/// Here a window can become a panel and back.
+pub fn restart(_page: &str) {}
 
 pub fn prepare_windows() -> Result<(), slint::PlatformError> {
     Ok(())

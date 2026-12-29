@@ -60,6 +60,8 @@ scripts/   compilar para cada sistema.
 - En un teléfono de verdad y entre dos aparatos en una Wi-Fi, la red y el hallazgo por mDNS están sin probar: se probó con el
   emulador, por dirección, y el hallazgo en una red aislada de Linux.
 
+- **El panel fijo** en Wayland pasa por XWayland, y al ponerlo o quitarlo la app se reinicia y pierde lo escrito. Está sin probar en KDE, Sway y otros: donde
+  no reserven su espacio, «Ajustes» lo dice. Con varias pantallas no se elige en cuál va.
 - **La miniventana en Linux** no tiene accesibilidad: lo que muestra está también en «IP local y pública» y en el sistema. Y usa el proceso
   XWayland del escritorio, que GNOME inicia si no lo estaba y ocupa su propia memoria.
 - Abrir un archivo de un tipo que nadie reconoce depende del sistema: Android puede ofrecer apps que no lo entienden.

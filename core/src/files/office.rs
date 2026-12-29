@@ -1,6 +1,6 @@
 //! Word and Excel to PDF, with a program of others that the user downloads when it is needed.
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::disk::{self, WorkFolder};
 use super::{Input, Job, Made, NativePath, names};
+use crate::component;
 use crate::error::{Error, Result};
 use crate::net::{Stop, http};
 
@@ -52,8 +53,6 @@ const PROGRAM: &str = if cfg!(windows) { "office2pdf.exe" } else { "office2pdf" 
 const DOWNLOAD_TIME: Duration = Duration::from_secs(2 * 60 * 60);
 /// For one document. None takes near as much.
 const TIME: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 5 * 60 });
-/// How long to wait for a program that was just written and that the system still sees as open.
-const BUSY_TIME: Duration = Duration::from_secs(2);
 /// Notes about one document.
 const MAX_NOTES: usize = 8;
 
@@ -100,7 +99,7 @@ pub fn install(cache: &Path, package: &Package, stop: &Stop, progress: &dyn Fn(u
     let folder = WorkFolder::new(cache).map_err(failed)?;
     let path = folder.path().join(PROGRAM);
     let mut file = std::fs::File::create_new(&path).map_err(failed)?;
-    extract(&body, &mut file).map_err(failed)?;
+    component::extract(&body, PROGRAM, &mut file).map_err(failed)?;
     file.sync_all().map_err(failed)?;
     #[cfg(unix)]
     file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o755)).map_err(failed)?;
@@ -109,27 +108,6 @@ pub fn install(cache: &Path, package: &Package, stop: &Stop, progress: &dyn Fn(u
     let place = program(cache);
     std::fs::create_dir_all(place.parent().expect("it has a folder")).map_err(failed)?;
     std::fs::rename(&path, place).map_err(failed)
-}
-
-/// Takes the program out of a ZIP or of a .tar.gz.
-fn extract(package: &[u8], to: &mut std::fs::File) -> std::io::Result<()> {
-    if package.starts_with(b"PK") {
-        let mut zip = zip::ZipArchive::new(Cursor::new(package))?;
-        for at in 0..zip.len() {
-            let mut entry = zip.by_index(at)?;
-            if entry.name()?.rsplit(['/', '\\']).next() == Some(PROGRAM) {
-                return std::io::copy(&mut entry, to).map(drop);
-            }
-        }
-    } else {
-        for entry in tar::Archive::new(flate2::read::GzDecoder::new(package)).entries()? {
-            let mut entry = entry?;
-            if entry.header().entry_type().is_file() && entry.path()?.file_name().is_some_and(|name| name == PROGRAM) {
-                return std::io::copy(&mut entry, to).map(drop);
-            }
-        }
-    }
-    Err(std::io::ErrorKind::NotFound.into())
 }
 
 /// Makes a PDF of each file with the program that is in this path.
@@ -189,26 +167,7 @@ fn convert(program: &Path, from: &Path, to: &Path, job: &Job) -> std::result::Re
     // Its default is an Excel in Korean, with other fonts.
     command.arg(from).arg("-o").arg(to).args(["--xlsx-ui-script", "latin", "--jobs", "1"]);
     command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    {
-        use std::os::unix::process::CommandExt;
-        // SAFETY: it is a system call that does not touch the memory. On Windows, the job of this process does it.
-        unsafe {
-            command.pre_exec(|| {
-                libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL);
-                Ok(())
-            });
-        }
-    }
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // CREATE_NO_WINDOW
-    let start = Instant::now();
-    let mut child = loop {
-        match command.spawn() {
-            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy && start.elapsed() < BUSY_TIME => std::thread::sleep(Duration::from_millis(20)),
-            result => break result.map_err(Failure::Start)?,
-        }
-    };
+    let mut child = component::start(&mut command).map_err(Failure::Start)?;
     let mut errors = child.stderr.take().expect("piped");
     // Read apart so that they never block it.
     let words = std::thread::spawn(move || {

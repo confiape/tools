@@ -3,6 +3,7 @@
 
 pub mod child_env;
 pub mod collate;
+pub mod component;
 pub mod detect;
 pub mod encoding;
 pub mod env;
@@ -11,6 +12,8 @@ pub mod files;
 pub mod fuzzy;
 pub mod js;
 pub mod json;
+#[cfg(target_os = "linux")]
+pub mod listen;
 pub mod media;
 pub mod net;
 pub mod registry;

@@ -18,5 +18,8 @@
 - **En Windows es una barra del escritorio** (`SHAppBarMessage`), como la de tareas. La que se registra es la ventana oculta que ya existía para la bandeja: oye los avisos
   sin meterse en los mensajes de la principal, que cambia cada vez que se oculta. Queda encima de las demás, y debajo de lo que llena la pantalla.
 - **No tiene barra de título**, así que arriba salen los botones para volver a la ventana normal y para cerrar, en el sitio del que cambia el tema.
+- **El estado del equipo va abajo**, siempre a la vista, y viene puesto: es lo que se quiere mirar de reojo, y con herramientas cortas ese sitio quedaba vacío.
+  Es lo mismo que en la miniventana, con las mismas elecciones, y se mide una sola vez para las dos (`app/src/app/status.rs`). Con el panel cerrado no se mide nada.
+  Poner el panel ya pregunta la IP pública, así que «Ajustes» lo dice debajo de él.
 - **Con «Iniciar con el sistema»** aparece solo, como la miniventana: un panel fijo que no está no sirve.
 - **Si el escritorio no obedece**, se comprueba un momento después y «Ajustes» lo dice.

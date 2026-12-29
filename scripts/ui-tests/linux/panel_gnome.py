@@ -39,8 +39,20 @@ def has(title):
     return title in subprocess.run(["xprop", "-id", active, "_NET_WM_NAME"], capture_output=True, text=True).stdout
 
 
-def choose(name):
-    Atspi.Action.do_action(wait(lambda: find(name, "radio button")), 0)
+def reach(name, role=None):
+    """What is out of sight is not published, and little of the page fits in the panel."""
+    x, y, width, height = panel()
+    move(x + width / 2, y + height / 3)
+    for steps in [1] * 15 + [-1] * 30:
+        if find(name, role):
+            return find(name, role)
+        call(REMOTE, keyboard, REMOTE + ".Session", "NotifyPointerAxisDiscrete", GLib.Variant("(ui)", (0, steps)))
+        time.sleep(0.2)
+    raise TimeoutError(f"no «{name}» in {text()[:1500]}")
+
+
+def choose(name, role="radio button"):
+    Atspi.Action.do_action(reach(name, role), 0)
     time.sleep(0.4)
 
 
@@ -65,10 +77,21 @@ first = current().pid
 act("Panel fijo")
 check("it starts again as a panel, at the right", soon(lambda: is_beside(400), 20))
 print("     ", panel(), around())
-check("in the same process and page", current().poll() is None and current().pid == first and soon(lambda: "Ancho" in text()))
+check("in the same process and page", current().poll() is None and current().pid == first and soon(lambda: "Ajustes" in names()))
 check("and it is remembered", "panel=on" in open(SETTINGS).read())
 time.sleep(1.5)
 check("without complaints", "no le reserva" not in text() and "no deja" not in text())
+check("the state of the computer is below", soon(lambda: all(name in text() for name in ("CPU", "RAM", "Disco", "sin medir", "192.0.2.5")), 10))
+act("Ocultar las IP")
+check("the addresses can be covered", soon(lambda: "192.0.2.5" not in text() and "Mostrar las IP" in text()))
+act("Mostrar las IP")
+choose("Panel: Disco", None)
+check("each thing can be left out", soon(lambda: "mini-hidden=public,disk" in open(SETTINGS).read()))
+choose("Panel: Disco", None)
+choose("Estado del equipo en el panel", None)
+check("and all of it", soon(lambda: "sin medir" not in text()) and "panel-status=off" in open(SETTINGS).read())
+choose("Estado del equipo en el panel", None)
+check("and it comes back", soon(lambda: "sin medir" in text()))
 choose("Izquierda")
 check("it goes to the left", soon(lambda: is_beside(400, right=False)))
 print("     ", panel(), around())

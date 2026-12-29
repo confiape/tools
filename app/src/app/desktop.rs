@@ -1,6 +1,7 @@
 //! The window among the others of a computer: the tray, a single window, the
 //! global shortcut, and their settings.
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use slint::{CloseRequestResponse, ComponentHandle, Global, ModelRc, SharedString, Timer, VecModel};
@@ -11,7 +12,7 @@ use tools_core::ui::View;
 use super::{App, Overlay, paint_title_soon, with};
 use crate::platform::signal::{self, Shortcut, Signal};
 use crate::platform::{self, SHORTCUTS, autostart};
-use crate::ui::Options;
+use crate::ui::{MiniLine, Options};
 
 /// While the session starts, the tray can take this long.
 const SESSION_START: Duration = Duration::from_secs(30);
@@ -28,6 +29,9 @@ pub struct Desktop {
     late: Option<View>,
     /// The small window, while it is on the screen.
     pub mini: Option<super::mini::Small>,
+    pub status: Option<super::status::Status>,
+    /// For the small window and the panel.
+    pub status_lines: Rc<VecModel<MiniLine>>,
     pub panel: super::panel::Panel,
 }
 
@@ -49,6 +53,7 @@ pub fn connect(options: &Options) {
     options.on_set_mini(|on| with(|app| app.set_mini(on)));
     options.on_set_mini_above(|on| with(|app| app.set_mini_above(on)));
     options.on_set_mini_part(|at, on| with(|app| app.set_mini_part(at as usize, on)));
+    options.on_set_panel_status(|on| with(|app| app.set_panel_status(on)));
     super::panel::connect(options);
     options.on_dismiss_notice(|| with(App::dismiss_notice));
 }
@@ -90,7 +95,7 @@ impl App {
         options.set_shortcut(shortcut.is_some());
         options.set_shortcut_choice(shortcut.unwrap_or_default() as i32);
         options.set_mini_above(self.is_mini_above());
-        options.set_mini_parts(ModelRc::new(VecModel::from(super::mini::parts(&self.hidden_parts()))));
+        options.set_mini_parts(super::status::parts(&self.hidden_parts()));
         if has_mini {
             self.set_mini(true);
         }
@@ -109,6 +114,7 @@ impl App {
         } else {
             let _ = slint::quit_event_loop();
         }
+        self.follow_status();
         CloseRequestResponse::HideWindow
     }
 
@@ -171,6 +177,7 @@ impl App {
                 self.screen.update(view);
             }
             self.show_panel();
+            self.follow_status();
             if let Err(error) = self.window.show() {
                 eprintln!("tools-slint: {error}");
             }

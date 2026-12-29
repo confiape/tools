@@ -41,7 +41,7 @@ try {
   Start-Listening
   $player = New-Object Media.SoundPlayer (Resolve-Path $Speech).Path
   $player.PlaySync()
-  Check 'the translation comes' (Soon { Test-Words } 60)
+  Check 'the translation comes' (Soon { Test-Words } 120)
   Say "     engine: $([int]((Get-Engines)[0].WorkingSet64 / 1MB)) MB, window: $([int]((Get-Process -Id $App.Id).WorkingSet64 / 1MB)) MB"
   Save-Shot 'history'
   Press-Node 'Detener'

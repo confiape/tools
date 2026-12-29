@@ -52,10 +52,10 @@ const ENGINE: (Part, u64) = (
     Part {
         file: "tools-listener-0.1.0.tar.gz",
         url: "https://github.com/confiape/tools/releases/download/listener-v0.1.0/tools-listener-0.1.0-x86_64-windows.tar.gz",
-        size: 1,
-        sha256: "0000000000000000000000000000000000000000000000000000000000000000",
+        size: 17_910_793,
+        sha256: "3d01c84c33a1722808237c6249923e1c601ddf076676fa12668d5d978af34f11",
     },
-    1,
+    59_681_792,
 );
 
 /// Each file is of one revision that cannot change.

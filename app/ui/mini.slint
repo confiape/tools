@@ -7,6 +7,9 @@ export struct MiniLine {
     label: string,
     value: string,
     copyable: bool,
+    /// It has the button of the speed, which stops it while it measures.
+    measurable: bool,
+    measuring: bool,
     /// How full it is, or a negative number.
     part: float,
 }
@@ -25,6 +28,7 @@ export global Mini {
     callback close();
     callback cover(bool);
     callback copy(int);
+    callback measure();
 }
 
 component Line inherits Rectangle {
@@ -59,12 +63,22 @@ component Line inherits Rectangle {
                 description: "Copiar " + root.data.label;
                 clicked => { root.copy(); }
             }
+            if root.data.measurable: Button {
+                y: (parent.height - self.height) / 2;
+                width: 22px;
+                control-height: 20px;
+                ghost: true;
+                icon: root.data.measuring ? "close" : "speed";
+                ink: root.data.measuring ? Theme.accent : Theme.muted;
+                description: root.data.measuring ? "Detener la medición" : "Medir la velocidad de internet";
+                clicked => { Mini.measure(); }
+            }
             if root.data.part >= 0: Rectangle {
                 height: 5px;
                 border-radius: 2.5px;
                 background: Theme.line;
                 clip: true;
-                Rectangle { x: 0px; width: parent.width * clamp(root.data.part, 0, 1); background: root.data.part > 0.9 && root.data.label != "Batería" ? Theme.danger : Theme.accent; }
+                Rectangle { x: 0px; width: parent.width * clamp(root.data.part, 0, 1); background: root.data.part > 0.9 ? Theme.danger : Theme.accent; }
             }
         }
     }

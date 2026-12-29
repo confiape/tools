@@ -1,8 +1,9 @@
 //! What the small status window of computers tells: addresses, processor, memory,
-//! network, disk and battery. Nothing here knows about the window.
+//! speed of the connection and disk. Nothing here knows about the window.
 
 mod clock;
 mod format;
+mod internet;
 #[cfg(not(windows))]
 #[path = "linux.rs"]
 mod system;
@@ -24,13 +25,6 @@ struct Ticks {
     total: u64,
 }
 
-/// Bytes since the system started.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-struct Traffic {
-    down: u64,
-    up: u64,
-}
-
 /// Of something that has a limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Amount {
@@ -42,12 +36,6 @@ impl Amount {
     fn part(self) -> f32 {
         if self.total == 0 { 0.0 } else { self.used as f32 / self.total as f32 }
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Battery {
-    percent: u8,
-    is_charging: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -79,19 +67,15 @@ pub enum Part {
     Processor,
     Network,
     Disk,
-    Battery,
-    Uptime,
 }
 
 impl Part {
-    pub const ALL: [(Self, &'static str, &'static str); 7] = [
+    pub const ALL: [(Self, &'static str, &'static str); 5] = [
         (Self::Public, "public", "IP pública"),
         (Self::Private, "private", "IP privadas"),
         (Self::Processor, "processor", "CPU y RAM"),
-        (Self::Network, "network", "Red"),
+        (Self::Network, "network", "Internet"),
         (Self::Disk, "disk", "Disco"),
-        (Self::Battery, "battery", "Batería"),
-        (Self::Uptime, "uptime", "Tiempo encendido"),
     ];
 }
 
@@ -121,6 +105,13 @@ impl Hidden {
     }
 }
 
+/// What the button of the speed does now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Measure {
+    Start,
+    Stop,
+}
+
 /// A line of the window.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Line {
@@ -128,11 +119,19 @@ pub struct Line {
     pub value: String,
     /// An address, which can be copied and covered.
     pub is_address: bool,
+    pub measure: Option<Measure>,
     /// How full it is, or a negative number.
     pub part: f32,
 }
 
 type Public = Option<Result<IpAddr, String>>;
+
+/// In bits in a second.
+#[derive(Debug, Default)]
+struct Speed {
+    until_now: Option<u64>,
+    end: Option<Result<u64, String>>,
+}
 
 const FAST: Duration = Duration::from_secs(2);
 const SLOW: Duration = Duration::from_secs(60);
@@ -149,12 +148,11 @@ pub struct Monitor {
     ticks: Option<Ticks>,
     processor: Option<f32>,
     memory: Option<Amount>,
-    traffic: Option<(Duration, Traffic)>,
-    /// Bytes in a second.
-    speed: Option<Traffic>,
+    speed_service: String,
+    measuring: Option<Task<Speed>>,
+    /// The last speed, with the hour.
+    speed: Option<Result<(u64, String), String>>,
     disk: Option<Amount>,
-    battery: Option<Battery>,
-    uptime: Option<Duration>,
     private: Vec<Private>,
     asked: Option<Task<Public>>,
     public: Public,
@@ -178,11 +176,10 @@ impl Monitor {
             ticks: None,
             processor: None,
             memory: None,
-            traffic: None,
+            speed_service: internet::SERVICE.into(),
+            measuring: None,
             speed: None,
             disk: None,
-            battery: None,
-            uptime: None,
             private: Vec::new(),
             asked: None,
             public: None,
@@ -192,30 +189,21 @@ impl Monitor {
     /// The window is on the screen again. What was measured before is old.
     pub fn resume(&mut self) {
         (self.fast, self.slow, self.links) = (Every::new(FAST), Every::new(SLOW), Every::new(LINKS));
-        (self.ticks, self.traffic, self.processor, self.speed) = (None, None, None, None);
+        (self.ticks, self.processor) = (None, None);
         self.question.change();
     }
 
     /// Reads what is due. `now` is any clock that only goes forward.
     pub fn tick(&mut self, now: Duration, hidden: &Hidden) {
         let shows = |part| !hidden.has(part);
-        if self.fast.is_due(now) {
-            if shows(Part::Processor) {
-                let ticks = system::ticks();
-                self.processor = self.ticks.zip(ticks).and_then(|(old, new)| load(old, new)).or(self.processor);
-                self.ticks = ticks;
-                self.memory = system::memory();
-            }
-            if shows(Part::Network) {
-                let traffic = system::traffic().map(|traffic| (now, traffic));
-                self.speed = self.traffic.zip(traffic).and_then(|(old, new)| speed(old, new)).or(self.speed);
-                self.traffic = traffic;
-            }
+        if self.fast.is_due(now) && shows(Part::Processor) {
+            let ticks = system::ticks();
+            self.processor = self.ticks.zip(ticks).and_then(|(old, new)| load(old, new)).or(self.processor);
+            self.ticks = ticks;
+            self.memory = system::memory();
         }
         if self.slow.is_due(now) {
             self.disk = system::disk().filter(|_| shows(Part::Disk));
-            self.battery = system::battery().filter(|_| shows(Part::Battery));
-            self.uptime = system::uptime().filter(|_| shows(Part::Uptime));
         }
         if (shows(Part::Private) || shows(Part::Public)) && self.links.is_due(now) {
             let private = private();
@@ -225,6 +213,25 @@ impl Monitor {
             }
         }
         self.ask(now, shows(Part::Public));
+        if !shows(Part::Network) {
+            // Dropping it closes its connection.
+            (self.measuring, self.speed) = (None, None);
+        } else if let Some(task) = self.measuring.take_if(|task| task.is_done()) {
+            let end = task.look(|speed| speed.end.take()).unwrap_or_else(|| Err("Sin respuesta".into()));
+            self.speed = Some(end.map(|speed| (speed, jiff::ZonedDateTime::now().strftime("%H:%M").to_string())));
+        }
+    }
+
+    /// Only when the user asks, since it downloads a lot. Asking again stops it.
+    pub fn measure(&mut self) {
+        if self.measuring.take().is_some() {
+            return;
+        }
+        let service = self.speed_service.clone();
+        self.measuring = Some(Task::start("speed", Speed::default(), move |handle| {
+            let end = internet::measure(&service, handle.stop(), &|speed| handle.update(|state| state.until_now = Some(speed)));
+            handle.update(|state| state.end = Some(end.map_err(|error| error.message)));
+        }));
     }
 
     fn ask(&mut self, now: Duration, is_wanted: bool) {
@@ -251,28 +258,30 @@ impl Monitor {
 
     /// An answer is about to come, so it is worth looking again soon.
     pub fn is_asking(&self) -> bool {
-        self.asked.is_some()
+        self.asked.is_some() || self.measuring.is_some()
     }
 
     pub fn lines(&self, hidden: &Hidden) -> Vec<Line> {
         let mut lines = Vec::new();
         let mut add = |part: Part, label: &str, value: Option<String>, filled: f32| {
             if !hidden.has(part) {
-                lines.push(Line { label: label.into(), value: value.unwrap_or_else(|| "…".into()), is_address: false, part: filled });
+                lines.push(Line { label: label.into(), value: value.unwrap_or_else(|| "…".into()), is_address: false, measure: None, part: filled });
             }
         };
         let full = |amount: Option<Amount>| amount.map_or(0.0, Amount::part);
         add(Part::Processor, "CPU", self.processor.map(format::percent), self.processor.unwrap_or(0.0));
         add(Part::Processor, "RAM", self.memory.map(format::memory), full(self.memory));
-        add(Part::Network, "Red", self.speed.map(format::speed), -1.0);
         if let Some(disk) = self.disk {
             add(Part::Disk, "Disco", Some(format::disk(disk)), disk.part());
         }
-        if let Some(battery) = self.battery {
-            add(Part::Battery, "Batería", Some(format::battery(battery)), f32::from(battery.percent) / 100.0);
-        }
-        if let Some(uptime) = self.uptime {
-            add(Part::Uptime, "Encendido", Some(format::uptime(uptime)), -1.0);
+        if !hidden.has(Part::Network) {
+            let (value, measure) = match (&self.measuring, &self.speed) {
+                (Some(task), _) => (task.look(|speed| speed.until_now).map_or_else(|| "midiendo…".into(), |speed| format!("{}…", format::speed(speed))), Measure::Stop),
+                (None, Some(Ok((speed, hour)))) => (format!("{} · {hour}", format::speed(*speed)), Measure::Start),
+                (None, Some(Err(_))) => ("no se pudo medir".into(), Measure::Start),
+                (None, None) => ("sin medir".into(), Measure::Start),
+            };
+            lines.push(Line { label: "Internet".into(), value, is_address: false, measure: Some(measure), part: -1.0 });
         }
         let mut addresses = Vec::new();
         if !hidden.has(Part::Public) {
@@ -282,7 +291,7 @@ impl Monitor {
                 Some(Err(_)) if self.asked.is_none() => ("sin respuesta".into(), false),
                 _ => ("…".into(), false),
             };
-            addresses.push(Line { label: "IP pública".into(), value, is_address, part: -1.0 });
+            addresses.push(Line { label: "IP pública".into(), value, is_address, measure: None, part: -1.0 });
         }
         if !hidden.has(Part::Private) {
             let is_alone = |kind| self.private.iter().filter(|own| own.link.kind == kind).count() == 1;
@@ -294,7 +303,7 @@ impl Monitor {
                     Kind::Other => "",
                 };
                 let label = if label.is_empty() || !is_alone(link.kind) { &link.name } else { label };
-                addresses.push(Line { label: label.into(), value: ip.to_string(), is_address: true, part: -1.0 });
+                addresses.push(Line { label: label.into(), value: ip.to_string(), is_address: true, measure: None, part: -1.0 });
             }
         }
         addresses.extend(lines);
@@ -329,13 +338,6 @@ fn load(old: Ticks, new: Ticks) -> Option<f32> {
     Some((new.busy.saturating_sub(old.busy) as f32 / total as f32).clamp(0.0, 1.0))
 }
 
-fn speed((before, old): (Duration, Traffic), (now, new): (Duration, Traffic)) -> Option<Traffic> {
-    let seconds = now.checked_sub(before)?.as_secs_f64();
-    // An interface that goes away takes its count with it.
-    let (down, up) = (new.down.checked_sub(old.down)?, new.up.checked_sub(old.up)?);
-    (seconds > 0.0).then_some(Traffic { down: (down as f64 / seconds) as u64, up: (up as f64 / seconds) as u64 })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -350,21 +352,16 @@ mod tests {
         assert_eq!(load(ticks(100, 1000), ticks(150, 1200)), Some(0.25));
         assert_eq!(load(ticks(100, 1000), ticks(100, 1000)), None);
         assert_eq!(load(ticks(100, 1000), ticks(50, 900)), None);
-        let traffic = |down, up| Traffic { down, up };
-        let at = Duration::from_secs;
-        assert_eq!(speed((at(10), traffic(1000, 0)), (at(12), traffic(5000, 100))), Some(traffic(2000, 50)));
-        assert_eq!(speed((at(10), traffic(1000, 0)), (at(12), traffic(10, 0))), None);
-        assert_eq!(speed((at(10), traffic(1000, 0)), (at(10), traffic(1000, 0))), None);
     }
 
     #[test]
     fn remembers_what_is_hidden() {
-        let mut hidden = Hidden::parse("disk,unknown,public");
-        assert!(hidden.has(Part::Public) && hidden.has(Part::Disk) && !hidden.has(Part::Network));
+        let mut hidden = Hidden::parse("network,battery,uptime,unknown,public");
+        assert!(hidden.has(Part::Public) && hidden.has(Part::Network) && !hidden.has(Part::Disk));
         hidden.set(Part::Public, false);
-        hidden.set(Part::Battery, true);
-        hidden.set(Part::Battery, true);
-        assert_eq!(hidden.text(), "disk,battery");
+        hidden.set(Part::Disk, true);
+        hidden.set(Part::Disk, true);
+        assert_eq!(hidden.text(), "network,disk");
         assert_eq!(Hidden::parse(&hidden.text()), hidden);
         assert_eq!(Hidden::parse(""), Hidden::default());
     }
@@ -438,6 +435,51 @@ mod tests {
     }
 
     #[test]
+    fn measures_the_speed_only_when_asked() {
+        let count = Arc::new(AtomicUsize::new(0));
+        let own = count.clone();
+        let url = serve(move |_, stream| {
+            // The first one never ends, and the second one is refused.
+            if own.fetch_add(1, Ordering::SeqCst) == 0 {
+                let _ = write!(stream, "HTTP/1.1 200 OK\r\n\r\n");
+                while stream.write_all(&[0; 1000]).is_ok() {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            } else {
+                write!(stream, "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n").unwrap();
+            }
+        });
+        let mut monitor = connected("http://192.0.2.1");
+        monitor.speed_service = url;
+        let hidden = Hidden::parse("public");
+        let line = |monitor: &Monitor| monitor.lines(&hidden).into_iter().find(|line| line.label == "Internet").map(|line| (line.value, line.measure.unwrap()));
+        for minute in 0..300 {
+            monitor.tick(Duration::from_secs(minute * 60), &hidden);
+        }
+        assert_eq!((line(&monitor), count.load(Ordering::SeqCst)), (Some(("sin medir".into(), Measure::Start)), 0));
+
+        monitor.measure();
+        while !line(&monitor).unwrap().0.starts_with('↓') {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(monitor.is_asking() && line(&monitor).unwrap().1 == Measure::Stop);
+        monitor.measure();
+        assert_eq!((line(&monitor), monitor.is_asking()), (Some(("sin medir".into(), Measure::Start)), false));
+
+        monitor.measure();
+        while !monitor.measuring.as_ref().unwrap().is_done() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        monitor.tick(Duration::from_secs(20_000), &hidden);
+        assert_eq!((line(&monitor), count.load(Ordering::SeqCst)), (Some(("no se pudo medir".into(), Measure::Start)), 2));
+
+        monitor.speed = Some(Ok((94_000_000, "14:32".into())));
+        assert_eq!(line(&monitor).unwrap().0, "↓ 94 Mb/s · 14:32");
+        monitor.tick(Duration::from_secs(20_001), &Hidden::parse("network"));
+        assert!(monitor.speed.is_none());
+    }
+
+    #[test]
     fn reads_this_computer() {
         let mut monitor = connected("http://192.0.2.1");
         let hidden = Hidden::parse("public");
@@ -446,7 +488,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(300));
         monitor.tick(FAST, &hidden);
         let lines = monitor.lines(&hidden);
-        for label in ["CPU", "RAM", "Red", "Disco", "Encendido"] {
+        for label in ["CPU", "RAM", "Disco"] {
             let line = lines.iter().find(|line| line.label == label).unwrap_or_else(|| panic!("{label}: {lines:?}"));
             assert!(line.value != "…" && line.part <= 1.0, "{line:?}");
         }

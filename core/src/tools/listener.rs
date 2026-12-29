@@ -319,10 +319,10 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
             tool.send("", crate::ui::Event::Tick);
         }
-        panic!("it does not come: {}", screen(tool));
+        panic!("it does not come: {} {:?}", screen(tool), tool.error());
     }
 
-    const TALK: &str = "echo '{\"ready\":{\"gpu\":null}}'\necho '{\"final\":{\"es\":\"Hola.\",\"en\":\"Hello.\",\"ms\":1}}'\necho '{\"partial\":\"Y ahora\"}'\nexec cat > /dev/null";
+    const TALK: &str = "echo '{\"ready\":{\"gpu\":null}}'\necho '{\"final\":{\"es\":\"Hola.\",\"en\":\"Hello.\",\"ms\":1}}'\necho '{\"partial\":\"Y ahora\"}'\nexec cat";
 
     #[test]
     fn asks_before_it_downloads_and_listens() {
@@ -360,7 +360,7 @@ mod tests {
     #[test]
     fn uses_the_card_unless_the_user_says_no() {
         let scratch = Scratch::new();
-        let mut tool = open(&scratch, parts(&script("\"Tarjeta\"", "echo '{\"ready\":{\"gpu\":\"Tarjeta\"}}'\nexec cat > /dev/null")));
+        let mut tool = open(&scratch, parts(&script("\"Tarjeta\"", "echo '{\"ready\":{\"gpu\":\"Tarjeta\"}}'\nexec cat")));
         tool.click("download");
         settle(&mut tool);
         assert!(scratch.0.join("cache/listener/large.bin").exists() && !scratch.0.join("cache/listener/small.bin").exists());
@@ -383,7 +383,7 @@ mod tests {
             ("echo \"version GLIBC_2.39 not found\" >&2; exit 1", "demasiado antiguo"),
         ] {
             let scratch = Scratch::new();
-            let talk = TALK.replace("exec cat > /dev/null", end);
+            let talk = TALK.replace("exec cat", end);
             let mut tool = open(&scratch, parts(&script("null", &talk)));
             tool.click("download");
             settle(&mut tool);

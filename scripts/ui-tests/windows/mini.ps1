@@ -48,7 +48,7 @@ try {
   Use-Mini
   $text = Get-Text
   $lines += "     $text"
-  Check 'it tells about the computer' (($text -match 'CPU') -and ($text -match 'RAM') -and ($text -match 'Red') -and ($text -match 'Disco') -and ($text -match 'Encendido') -and ($text -notmatch '…'))
+  Check 'it tells about the computer' (($text -match 'CPU') -and ($text -match 'RAM') -and ($text -match 'Disco') -and ($text -match 'Internet') -and ($text -notmatch '…'))
   Check 'and not the public address' ($text -notmatch 'IP p')
   $place = Get-Place; $area = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
   Check "in the corner, over the taskbar: $($place.Right),$($place.Bottom) of $($area.Right),$($area.Bottom)" (($area.Right - $place.Right) -in 0..40 -and ($area.Bottom - $place.Bottom) -in 0..40)

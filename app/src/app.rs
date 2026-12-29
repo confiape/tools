@@ -26,6 +26,8 @@ mod incoming;
 mod mini;
 #[cfg(not(target_os = "android"))]
 mod panel;
+#[cfg(not(target_os = "android"))]
+mod status;
 #[cfg(all(feature = "inspect", target_os = "linux"))]
 pub use desktop::mini_window;
 #[cfg(not(target_os = "android"))]

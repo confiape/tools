@@ -5,7 +5,7 @@ import { Button, ScrollThumb } from "controls.slint";
 import { Callout, ToolView } from "items.slint";
 import { Chooser, Home, Navigation, Search } from "menu.slint";
 import { SettingsPage } from "settings.slint";
-import { Mini, MiniLine, MiniWindow } from "mini.slint";
+import { Mini, MiniLine, MiniWindow, PanelStatus } from "mini.slint";
 import { MiniPart, Options, Shell, ToolGroup, ToolLink } from "shell.slint";
 import { App, Arrangement, CellData, ItemData, Kind, RowData, SectionData, Tone } from "types.slint";
 
@@ -234,7 +234,7 @@ export component MainWindow inherits Window {
                             if Shell.route == "": Home { available: root.page-width; }
                             if Shell.route == "about": About { }
                             if Shell.route == "settings": SettingsPage { available: root.page-width; }
-                            if Shell.route != "" && Shell.route != "about" && Shell.route != "settings": ToolView { available: root.page-width; visible-height: root.height - root.top - root.bottom - bar.preferred-height; sections: Shell.sections; }
+                            if Shell.route != "" && Shell.route != "about" && Shell.route != "settings": ToolView { available: root.page-width; visible-height: root.height - root.top - root.bottom - bar.preferred-height - status.preferred-height; sections: Shell.sections; }
                         }
                     }
                     ScrollThumb {
@@ -245,6 +245,11 @@ export component MainWindow inherits Window {
                         visible-size: page.height;
                         offset <=> page.content-y;
                     }
+                }
+
+                status := VerticalLayout {
+                    vertical-stretch: 0;
+                    if Options.panel && Options.panel-status && Mini.lines.length > 0: PanelStatus { }
                 }
             }
         }

@@ -2,12 +2,13 @@
 
 use std::time::Duration;
 
-use slint::{ComponentHandle, LogicalSize, PhysicalPosition, PhysicalSize, SharedString, Timer, TimerMode};
+use slint::{ComponentHandle, Global, LogicalSize, PhysicalPosition, PhysicalSize, SharedString, Timer, TimerMode};
 use tools_core::env::Env;
 
 use super::mini::later;
 use super::{App, with};
 use crate::platform::{self, Area, Dock};
+use crate::ui::Mini;
 
 /// In logical pixels, with the names of `SettingsPage`.
 const WIDTHS: [f32; 4] = [340.0, 400.0, 480.0, 600.0];
@@ -50,6 +51,9 @@ impl App {
         options.set_panel_right(dock.is_right);
         options.set_panel_width(width as i32);
         options.set_panel(self.desktop.panel.is_on);
+        options.set_panel_status(self.has_panel_status());
+        self.connect_status(&Mini::get(&self.window));
+        self.follow_status();
         if self.is_on("panel") && !self.desktop.panel.is_on {
             self.tell_no_panel();
         }

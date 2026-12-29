@@ -124,6 +124,8 @@ New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
 Set-Content $settings "panel=on`npanel-side=left" -Encoding ASCII
 Start-App
 Check 'it starts as a panel, where it was' (Soon { (Test-Beside 400 $false) -and (Test-Other) })
+Check 'with the state of the computer below' (Soon { (Find-Node 'CPU') -and (Find-Node 'RAM') -and (Find-Node 'Medir la velocidad de internet') })
+Save-Screen 'status'
 Press-Node 'Cerrar'
 Check 'closing it ends the program and gives the space back' ((Soon { $App.HasExited }) -and (Soon { "$([Place]::Work())" -eq "$Free" }))
 

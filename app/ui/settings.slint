@@ -97,6 +97,17 @@ export component SettingsPage inherits VerticalLayout {
             chosen(i) => { Options.set-panel-place(Options.panel-right, i); }
         }
     }
+    if Options.is-desktop && Options.panel: Setting {
+        hint: "Abajo en el panel, lo mismo que en la miniventana: la red y el estado del equipo. También pregunta la IP pública a ipify.org, y si la quitas no se conecta a nada por su cuenta. Lo que elijas vale para los dos.";
+        Check { text: "Estado del equipo en el panel"; checked: Options.panel-status; toggled(on) => { Options.set-panel-status(on); } }
+    }
+    // The small window has them above.
+    if Options.is-desktop && Options.panel && Options.panel-status && !Options.mini: FlexboxLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 2px;
+        alignment: start;
+        for part[i] in Options.mini-parts: Check { text: part.name; description: "Panel: " + part.name; checked: part.shown; toggled(on) => { Options.set-mini-part(i, on); } }
+    }
     if Options.is-desktop: Setting {
         hint: "Al iniciar tu sesión, Tools empieza oculta en la bandeja, o solo con la miniventana si la usas. El panel fijo sí aparece. Si no hay bandeja ni miniventana, muestra la ventana.";
         note: Options.autostart-note;

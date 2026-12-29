@@ -1,21 +1,14 @@
-//! The small status window: what it shows, how often, and where it is.
+//! The small status window: where it is. What it shows is in `status`.
 
-use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use i_slint_core::platform::Clipboard;
-use i_slint_core::window::WindowInner;
-use slint::{ComponentHandle, Global, Model, PhysicalPosition, SharedString, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Global, PhysicalPosition, Timer, TimerMode};
 use tools_core::env::Env;
-use tools_core::status::{Hidden, Line, Measure, Monitor, Part};
 
 use super::{App, with};
 use crate::platform::{self, Area, Place};
-use crate::ui::{Mini, MiniLine, MiniPart, MiniWindow, Theme, ThemeChoice};
+use crate::ui::{Mini, MiniWindow, Theme, ThemeChoice};
 
-const REFRESH: Duration = Duration::from_secs(2);
-/// While an answer is about to come.
-const SOON: Duration = Duration::from_millis(300);
 /// What the desktop takes to put the window where it was told.
 const PLACED: Duration = Duration::from_millis(500);
 /// The one of `MiniWindow`.
@@ -25,19 +18,12 @@ const SURROUNDINGS: Duration = Duration::from_secs(60);
 
 pub struct Small {
     pub window: MiniWindow,
-    monitor: Monitor,
-    hidden: Hidden,
-    lines: Vec<Line>,
-    model: Rc<VecModel<MiniLine>>,
-    start: Instant,
     looked: Instant,
     place: Place,
     /// Where it was put, to know when the user moves it.
     known: Option<Area>,
-    refresh: Timer,
     settle: Timer,
     check: Timer,
-    feedback: Timer,
 }
 
 impl Small {
@@ -64,15 +50,7 @@ impl Small {
     }
 }
 
-pub fn parts(hidden: &Hidden) -> Vec<MiniPart> {
-    Part::ALL.iter().map(|&(part, _, name)| MiniPart { name: name.into(), shown: !hidden.has(part) }).collect()
-}
-
 impl App {
-    pub(super) fn hidden_parts(&self) -> Hidden {
-        Hidden::parse(&self.services.setting("mini-hidden").unwrap_or_default())
-    }
-
     pub(super) fn is_mini_above(&self) -> bool {
         self.services.setting("mini-above").as_deref() != Some("off")
     }
@@ -85,44 +63,29 @@ impl App {
             Ok(window) => window,
             Err(error) => return eprintln!("tools-slint: {error}"),
         };
-        let model = Rc::new(VecModel::default());
         let mini = Mini::get(&window);
-        mini.set_name(platform::device_name().into());
-        mini.set_lines(model.clone().into());
+        self.connect_status(&mini);
         mini.set_above(self.is_mini_above());
-        mini.set_covered(self.is_on("mini-covered"));
         mini.on_open(|| later(|app| app.show_window(None)));
         mini.on_close(|| later(|app| app.set_mini(false)));
-        mini.on_cover(|on| with(|app| app.cover(on)));
-        mini.on_copy(|line| with(|app| app.copy_line(line as usize)));
-        mini.on_measure(|| with(App::measure_speed));
         window.window().on_close_requested(|| {
             later(|app| app.set_mini(false));
             slint::CloseRequestResponse::KeepWindowShown
         });
         let place = self.services.setting("mini-place").and_then(|text| Place::parse(&text)).unwrap_or_default();
-        let now = Instant::now();
-        let mut small = Small {
+        let small = Small {
             window,
-            monitor: Monitor::default(),
-            hidden: self.hidden_parts(),
-            lines: Vec::new(),
-            model,
-            start: now,
-            looked: now,
+            looked: Instant::now(),
             place,
             known: None,
-            refresh: Timer::default(),
             settle: Timer::default(),
             check: Timer::default(),
-            feedback: Timer::default(),
         };
         let theme = Theme::get(&small.window);
         theme.set_mono(platform::mono_font().into());
         theme.set_choice(Theme::get(&self.window).get_choice());
-        small.monitor.tick(Duration::ZERO, &small.hidden);
         self.desktop.mini = Some(small);
-        self.write_mini();
+        self.follow_status();
         let Some(small) = &mut self.desktop.mini else { return };
         // Close enough to its size, so that it does not jump once it is there.
         let scale = small.window.window().scale_factor();
@@ -133,7 +96,6 @@ impl App {
         let weak = small.window.as_weak();
         platform::prepare_mini(small.window.window(), move || weak.upgrade().map(|window| (WIDTH, window.get_tall())));
         self.settle_mini();
-        self.refresh_mini();
     }
 
     /// Its settings change apart.
@@ -142,61 +104,25 @@ impl App {
         if let Some(small) = self.desktop.mini.take() {
             let _ = small.window.hide();
         }
+        self.follow_status();
     }
 
-    /// What can happen from the window itself has to wait until it is done.
-    fn tick_mini(&mut self) {
+    /// The user can have moved it, and the screens can be others.
+    pub(super) fn look_at_mini(&mut self) {
         self.keep_mini_place();
         let Some(small) = &mut self.desktop.mini else { return };
         if small.looked.elapsed() >= SURROUNDINGS {
             small.looked = Instant::now();
             platform::follow_scale();
-            // The screens can be others.
             let area = small.area();
             if small.known == Some(area) {
                 small.put(area.width, area.height);
             }
         }
-        small.monitor.tick(small.start.elapsed(), &small.hidden);
-        self.write_mini();
-        self.refresh_mini();
-    }
-
-    fn refresh_mini(&mut self) {
-        let Some(small) = &self.desktop.mini else { return };
-        let time = if small.monitor.is_asking() { SOON } else { REFRESH };
-        small.refresh.start(TimerMode::SingleShot, time, || with(App::tick_mini));
-    }
-
-    /// Changes only what is different, so that only that is drawn.
-    fn write_mini(&mut self) {
-        let covered = self.is_on("mini-covered");
-        let Some(small) = &mut self.desktop.mini else { return };
-        small.lines = small.monitor.lines(&small.hidden);
-        let shown = small.lines.iter().map(|line| MiniLine {
-            label: line.label.as_str().into(),
-            value: if line.is_address && covered { "••••••••".into() } else { SharedString::from(&line.value) },
-            copyable: line.is_address,
-            measurable: line.measure.is_some(),
-            measuring: line.measure == Some(Measure::Stop),
-            // More detail than this is not seen.
-            part: (line.part * 22.0).round() / 22.0,
-        });
-        let shown: Vec<MiniLine> = shown.collect();
-        if shown.len() == small.model.row_count() {
-            for (at, line) in shown.into_iter().enumerate() {
-                if small.model.row_data(at).as_ref() != Some(&line) {
-                    small.model.set_row_data(at, line);
-                }
-            }
-        } else {
-            small.model.set_vec(shown);
-        }
-        self.settle_mini();
     }
 
     /// The window has its new size a moment later.
-    fn settle_mini(&mut self) {
+    pub(super) fn settle_mini(&mut self) {
         let Some(small) = &self.desktop.mini else { return };
         if small.settle.running() {
             return;
@@ -275,49 +201,6 @@ impl App {
         }
     }
 
-    pub(super) fn set_mini_part(&mut self, at: usize, on: bool) {
-        let mut hidden = self.hidden_parts();
-        hidden.set(Part::ALL[at].0, !on);
-        self.services.set_setting("mini-hidden", &hidden.text());
-        self.options().set_mini_parts(Rc::new(VecModel::from(parts(&hidden))).into());
-        if let Some(small) = &mut self.desktop.mini {
-            small.hidden = hidden;
-            small.monitor.resume();
-            self.tick_mini();
-        }
-    }
-
-    fn cover(&mut self, on: bool) {
-        self.services.set_setting("mini-covered", if on { "on" } else { "off" });
-        if let Some(small) = &self.desktop.mini {
-            small.mini().set_covered(on);
-        }
-        self.write_mini();
-    }
-
-    fn measure_speed(&mut self) {
-        let Some(small) = &mut self.desktop.mini else { return };
-        small.monitor.measure();
-        self.write_mini();
-        self.refresh_mini();
-    }
-
-    fn copy_line(&mut self, at: usize) {
-        let Some(small) = &self.desktop.mini else { return };
-        let Some(line) = small.lines.get(at).filter(|line| line.is_address) else { return };
-        if !platform::copy_from_mini(&line.value) {
-            let context = WindowInner::from_pub(self.window.window()).context().clone();
-            context.platform().set_clipboard_text(&line.value, Clipboard::DefaultClipboard);
-        }
-        small.mini().set_copied(at as i32);
-        small.feedback.start(TimerMode::SingleShot, Duration::from_millis(1400), || {
-            with(|app| {
-                if let Some(small) = &app.desktop.mini {
-                    small.mini().set_copied(-1);
-                }
-            });
-        });
-    }
 }
 
 /// The desktop can move it a little by itself when it appears.

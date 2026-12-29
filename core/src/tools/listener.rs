@@ -40,9 +40,9 @@ struct State {
 
 impl Default for State {
     fn default() -> Self {
-        #[cfg(test)]
+        #[cfg(all(test, unix))]
         let parts = tests::PARTS_HERE.with(std::cell::Cell::get).unwrap_or(&PARTS);
-        #[cfg(not(test))]
+        #[cfg(not(all(test, unix)))]
         let parts = &PARTS;
         Self { parts, download: None, card: None, listening: None, lines: VecDeque::new(), error: None }
     }
@@ -52,7 +52,7 @@ pub fn show(ui: &mut Ui) {
     let mut state: State = ui.state();
     match ui.env.cache_folder() {
         Some(cache) if cfg!(target_arch = "x86_64") => state.show(ui, &Place::new(&cache)),
-        _ => ui.note("Esta herramienta solo está en Linux de 64 bits (x86-64)."),
+        _ => ui.note("Esta herramienta solo está en Linux y Windows de 64 bits (x86-64)."),
     }
     ui.keep(state);
 }

@@ -5,6 +5,10 @@
 mod linux;
 #[cfg(target_os = "linux")]
 use linux as system;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use self::windows as system;
 
 use std::path::Path;
 use std::sync::mpsc::Sender;

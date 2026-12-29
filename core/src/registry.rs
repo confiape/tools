@@ -343,7 +343,7 @@ pub const TOOLS: &[Tool] = &[
         keywords: &["mp3", "m4a", "sonido", "convertir audio", "video a mp3", "musica", "wav a mp3", "opus a mp3", "extract audio"],
         show: tools::media_files::audio,
     },
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     Tool {
         id: "listener",
         name: "Traducir lo que suena",
@@ -586,7 +586,7 @@ mod tests {
             ("abrir excel", "sheet-view"),
             ("excel a csv", "sheet-view"),
             ("abrir word", "word-view"),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             ("traductor", "listener"),
             ("word a pdf", "office-pdf"),
             ("excel a pdf", "office-pdf"),

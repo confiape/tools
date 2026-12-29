@@ -31,13 +31,35 @@ pub fn dedicated_gpu() -> Option<Gpu> {
     None
 }
 
+#[cfg(windows)]
+fn open() -> usize {
+    use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+    // The driver of the graphics card puts it there.
+    unsafe { LoadLibraryExW(windows::core::w!("vulkan-1.dll"), None, LOAD_LIBRARY_SEARCH_SYSTEM32) }.map_or(0, |lib| lib.0 as usize)
+}
+
+#[cfg(windows)]
+unsafe fn find(lib: usize, name: &CStr) -> *mut c_void {
+    use windows::Win32::{Foundation::HMODULE, System::LibraryLoader::GetProcAddress};
+    let found = unsafe { GetProcAddress(HMODULE(lib as _), windows::core::PCSTR(name.as_ptr().cast())) };
+    found.map_or(std::ptr::null_mut(), |function| function as *mut c_void)
+}
+
+#[cfg(unix)]
+fn open() -> usize {
+    unsafe { libc::dlopen(c"libvulkan.so.1".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) as usize }
+}
+
+#[cfg(unix)]
+unsafe fn find(lib: usize, name: &CStr) -> *mut c_void {
+    unsafe { libc::dlsym(lib as _, name.as_ptr()) }
+}
+
 /// Function of libvulkan, or null if the system does not have it.
 fn symbol(name: &CStr) -> *mut c_void {
     static LIB: OnceLock<usize> = OnceLock::new();
-    let lib = *LIB.get_or_init(|| unsafe {
-        libc::dlopen(c"libvulkan.so.1".as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL) as usize
-    });
-    if lib == 0 { std::ptr::null_mut() } else { unsafe { libc::dlsym(lib as _, name.as_ptr()) } }
+    let lib = *LIB.get_or_init(open);
+    if lib == 0 { std::ptr::null_mut() } else { unsafe { find(lib, name) } }
 }
 
 /// Defines a function of Vulkan that calls the one of the system.

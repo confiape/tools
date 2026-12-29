@@ -12,6 +12,8 @@
 - **El teclado lo pide la app** en cada clic. GNOME no se lo da a un panel: sin esto, lo que se escribe va a la otra ventana.
 - **Con varias pantallas, en Linux** solo va en un lado que no siga en otra pantalla, empezando por la principal. X11 solo conoce el espacio junto a los bordes del escritorio
   entero: en el borde que une dos pantallas, GNOME dejaba la otra casi sin sitio. En Windows cada pantalla tiene el suyo, y va siempre en la principal.
+- **La escala en Linux** la lee la app de los recursos de X11. La biblioteca de ventanas solo oye el cambio de un servicio que no está en todos los escritorios, y el
+  panel se quedaba con la mitad del espacio que ocupaba.
 - **La barra del escritorio** puede estar en el mismo lado. En Linux se mide cuánto ocupa antes de reservar, porque después ya no se distingue de lo reservado.
 - **En Windows es una barra del escritorio** (`SHAppBarMessage`), como la de tareas. La que se registra es la ventana oculta que ya existía para la bandeja: oye los avisos
   sin meterse en los mensajes de la principal, que cambia cada vez que se oculta. Queda encima de las demás, y debajo de lo que llena la pantalla.

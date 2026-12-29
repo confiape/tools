@@ -99,18 +99,20 @@ impl Item {
 struct Menu;
 
 type Properties = HashMap<&'static str, Value<'static>>;
-const ENTRIES: [(i32, &str); 3] = [(1, "Abrir"), (3, "Miniventana"), (2, "Salir")];
-const MINI: i32 = 3;
+const ENTRIES: [(i32, &str); 4] = [(1, "Abrir"), (3, "Miniventana"), (4, "Panel fijo"), (2, "Salir")];
+pub const MINI: i32 = 3;
+pub const PANEL: i32 = 4;
 
 pub static IS_MINI_ON: AtomicBool = AtomicBool::new(false);
+pub static IS_PANEL_ON: AtomicBool = AtomicBool::new(false);
 /// Changes with the menu.
 static REVISION: AtomicU32 = AtomicU32::new(1);
 
 /// Its mark is another one. Without an icon nobody listens.
-pub async fn update_menu(bus: &Connection) {
+pub async fn update_menu(bus: &Connection, entry: i32) {
     let revision = REVISION.fetch_add(1, Ordering::SeqCst) + 1;
     let Ok(emitter) = SignalEmitter::new(bus, MENU_PATH) else { return };
-    let changed = vec![(MINI, properties(MINI))];
+    let changed = vec![(entry, properties(entry))];
     let _ = Menu::items_properties_updated(&emitter, changed, Vec::new()).await;
     let _ = Menu::layout_updated(&emitter, revision, 0).await;
 }
@@ -119,9 +121,10 @@ fn properties(id: i32) -> Properties {
     match ENTRIES.iter().find(|entry| entry.0 == id) {
         Some((_, label)) => {
             let mut properties = HashMap::from([("label", Value::from(*label)), ("enabled", true.into()), ("visible", true.into())]);
-            if id == MINI {
+            if id == MINI || id == PANEL {
+                let mark = if id == MINI { &IS_MINI_ON } else { &IS_PANEL_ON };
                 properties.insert("toggle-type", "checkmark".into());
-                properties.insert("toggle-state", i32::from(IS_MINI_ON.load(Ordering::SeqCst)).into());
+                properties.insert("toggle-state", i32::from(mark.load(Ordering::SeqCst)).into());
             }
             properties
         }
@@ -135,6 +138,7 @@ fn click(id: i32, event: &str) {
             1 => show(),
             2 => signal::send(Signal::Quit),
             MINI => signal::send(Signal::ToggleMini),
+            PANEL => signal::send(Signal::TogglePanel),
             _ => {}
         }
     }
@@ -169,7 +173,7 @@ impl Menu {
     }
 
     fn get_group_properties(&self, ids: Vec<i32>, _property_names: Vec<String>) -> Vec<(i32, Properties)> {
-        let known = [0, 1, 2, MINI].into_iter().filter(|id| ids.is_empty() || ids.contains(id));
+        let known = [0, 1, 2, MINI, PANEL].into_iter().filter(|id| ids.is_empty() || ids.contains(id));
         known.map(|id| (id, properties(id))).collect()
     }
 

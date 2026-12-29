@@ -71,6 +71,8 @@ No inicies otro GNOME en el mismo equipo, ni siquiera aislado con `bwrap`: servi
 todos los procesos y se pasan a esa, dejando la del usuario.
 Con `session.sh` también puede pasar, por un momento: si alguien usa el equipo por RustDesk, no lances estas pruebas.
 
+`panel_gnome.py` prueba el panel fijo: que las demás ventanas le dejen su sitio, escribir en él, cambiarlo de lado y volver a la ventana normal.
+
 ### En KDE, Sway y otros de Wayland
 
 `wayland.py` prueba el portapapeles, la ventana única, el atajo, la bandeja y la miniventana dentro de una sesión de ese escritorio, en una
@@ -148,6 +150,12 @@ portapapeles, abre una imagen en su programa y deja los ajustes como recién ins
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File mini.ps1 -Image sample.png
+```
+
+`panel.ps1` prueba el panel fijo en Windows. Usa el ratón y el teclado, y deja los ajustes como recién instalada:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File panel.ps1 -Program target\debug\tools-slint.exe -Shots carpeta
 ```
 
 `drag.ps1` arrastra archivos con el ratón desde una ventana suya hasta la app y lee en la pantalla qué pasó. No necesita la app

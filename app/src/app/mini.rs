@@ -326,6 +326,6 @@ fn is_moved(known: Area, area: Area) -> bool {
 }
 
 /// Once the window is done with what the user pressed.
-fn later(action: impl FnOnce(&mut App) + 'static) {
+pub(super) fn later(action: impl FnOnce(&mut App) + 'static) {
     Timer::single_shot(Duration::ZERO, || with(action));
 }

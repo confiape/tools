@@ -12,9 +12,11 @@ use super::Saved;
 
 pub mod autostart;
 pub mod signal;
+mod dock;
 mod place;
 mod sound;
 use crate::app::in_big_thread;
+pub use dock::Dock;
 pub use place::{Area, Place};
 pub use sound::{play, stop_sound};
 
@@ -25,9 +27,13 @@ mod windows;
 #[cfg(not(windows))]
 pub use linux::floating::{copy as copy_from_mini, create as create_mini, follow_scale, is_free as is_mini_free, keeps_above as keeps_mini_above, prepare as prepare_windows, prepare_window as prepare_mini, screens};
 #[cfg(not(windows))]
-pub use linux::{activate, claim, clipboard_image, mark_mini, peek_clipboard, release_memory, set_shortcut, set_tray, system_chooses_shortcut};
+pub use linux::panel::{can_dock, cover_panel, dock, focus_panel, is_docked, is_panel, panel_needs_restart, prepare_panel, set_panel, undock, work_areas};
+#[cfg(not(windows))]
+pub use linux::{activate, claim, clipboard_image, mark_mini, mark_panel, peek_clipboard, release_memory, restart, set_shortcut, set_tray, system_chooses_shortcut};
 #[cfg(windows)]
-pub use windows::{activate, claim, clipboard_image, copy_from_mini, create_mini, follow_scale, is_mini_free, keeps_above as keeps_mini_above, leave, mark_mini, peek_clipboard, prepare_mini, prepare_windows, screens, release_memory, set_shortcut, set_tray, system_chooses_shortcut};
+pub use windows::panel::{can_dock, cover_panel, dock, focus_panel, is_docked, is_panel, panel_needs_restart, prepare_panel, set_panel, undock};
+#[cfg(windows)]
+pub use windows::{activate, claim, clipboard_image, copy_from_mini, create_mini, follow_scale, is_mini_free, keeps_above as keeps_mini_above, leave, mark_mini, mark_panel, restart, screens as work_areas, peek_clipboard, prepare_mini, prepare_windows, screens, release_memory, set_shortcut, set_tray, system_chooses_shortcut};
 
 const MAX_CLIPBOARD_IMAGE: usize = 256 * 1024 * 1024;
 

@@ -1,9 +1,8 @@
 #!/bin/bash
 # Makes target/listener/tools-listener-VERSION-x86_64-SYSTEM.tar.gz, the program that translates the sound of the
 # computer. Usage: scripts/listener.sh [test]. On Linux it needs Docker, and the Rust of this computer. On Windows,
-# in Git Bash: the tools of Microsoft for C++, CMake, LLVM and the SDK of Vulkan 1.4.313 (1.4.370 rejects the shaders
-# of this whisper.cpp), and CARGO_TARGET_DIR with a short
-# path, such as C:/t, because some of the files have very long names.
+# in Git Bash: the tools of Microsoft for C++, CMake, Ninja, LLVM and the SDK of Vulkan 1.4.313 (1.4.370 rejects the
+# shaders of this whisper.cpp), and CARGO_TARGET_DIR with a short path, such as C:/t, because some names are very long.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' listener/Cargo.toml | head -1)
@@ -14,6 +13,9 @@ MINGW* | MSYS*)
   system=windows target=x86_64-pc-windows-msvc program=tools-listener.exe
   build=${CARGO_TARGET_DIR:-$out/build}
   # With the C library inside, so that nothing else has to be installed.
+  # Ninja: with the projects of Visual Studio, the library that calls CMake takes out the optimization, and each phrase
+  # takes minutes.
+  export CMAKE_GENERATOR=Ninja CMAKE_POLICY_DEFAULT_CMP0091=NEW CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
   (cd listener && CARGO_TARGET_DIR=$build RUSTFLAGS="-C target-feature=+crt-static" GGML_NATIVE=OFF cargo "${1:-build}" --release --locked)
   ;;
 *)

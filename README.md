@@ -124,6 +124,9 @@ Los controles que existen están en `core/src/ui.rs`; se dibujan en `app/ui/item
   - La IP pública se pregunta a ipify.org al abrirla, al cambiar de red y cada media hora. Si se quita en «Ajustes», la miniventana no se conecta a nada por su cuenta. El botón del ojo tapa las IP para compartir la pantalla.
   - La velocidad de internet se mide solo al pulsar su botón: descarga durante unos 5 segundos, hasta 90 MB, de speed.cloudflare.com, y no guarda nada. Otra pulsación la detiene.
   - En Wayland funciona a través de XWayland, porque Wayland no deja elegir el sitio ni quedarse encima. Sin XWayland es una ventana normal, y «Ajustes» lo avisa.
+- **Panel fijo**: la ventana se queda pegada al lado derecho o izquierdo de la pantalla, de arriba abajo, y las demás se acomodan junto a ella. Se activa en «Ajustes» o en el menú de la bandeja, y viene apagado. El ancho se elige en «Ajustes», y arriba tiene los botones para volver a la ventana normal y para cerrar. Con «Iniciar con el sistema» aparece solo.
+  - En Linux usa X11, y en Wayland funciona a través de XWayland: al ponerlo o quitarlo, Tools se abre de nuevo. Si el escritorio no le reserva el espacio, «Ajustes» lo avisa.
+  - Con varias pantallas va en la principal. En Linux, si ese lado sigue en otra pantalla, va en la que esté en el borde.
 - **Soltar archivos** en la ventana funciona en Windows y en Linux con X11, no en Wayland.
 
 En Linux se probó con GNOME, KDE Plasma, Sway y labwc. En los dos últimos, el atajo global y el inicio con el sistema se ponen en la configuración del

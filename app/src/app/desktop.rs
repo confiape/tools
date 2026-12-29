@@ -28,6 +28,7 @@ pub struct Desktop {
     late: Option<View>,
     /// The small window, while it is on the screen.
     pub mini: Option<super::mini::Small>,
+    pub panel: super::panel::Panel,
 }
 
 /// Before anything else in the process.
@@ -48,6 +49,7 @@ pub fn connect(options: &Options) {
     options.on_set_mini(|on| with(|app| app.set_mini(on)));
     options.on_set_mini_above(|on| with(|app| app.set_mini_above(on)));
     options.on_set_mini_part(|at, on| with(|app| app.set_mini_part(at as usize, on)));
+    super::panel::connect(options);
     options.on_dismiss_notice(|| with(App::dismiss_notice));
 }
 
@@ -92,10 +94,12 @@ impl App {
         if has_mini {
             self.set_mini(true);
         }
+        self.start_panel();
         self.window.window().on_close_requested(|| with(App::close));
     }
 
-    fn close(&mut self) -> CloseRequestResponse {
+    pub(super) fn close(&mut self) -> CloseRequestResponse {
+        platform::undock();
         if (self.is_on("tray") && self.desktop.has_tray) || self.desktop.mini.is_some() {
             self.desktop.is_hidden = true;
             self.desktop.is_focused = false;
@@ -119,7 +123,7 @@ impl App {
             Signal::Search { token } => {
                 // KDE does not give a permission with its shortcuts, and without one only a new
                 // window takes the keyboard.
-                if token.is_none() && platform::system_chooses_shortcut() && !self.desktop.is_hidden && !self.desktop.is_focused {
+                if token.is_none() && !self.desktop.panel.is_on && platform::system_chooses_shortcut() && !self.desktop.is_hidden && !self.desktop.is_focused {
                     let _ = self.window.hide();
                     self.desktop.is_hidden = true;
                 }
@@ -132,6 +136,9 @@ impl App {
                 let _ = slint::quit_event_loop();
             }
             Signal::ToggleMini => self.set_mini(!self.is_on("mini")),
+            Signal::TogglePanel => self.set_panel(!self.desktop.panel.is_on),
+            Signal::Screens => self.follow_screens(),
+            Signal::Filled(is_filled) => self.cover_panel(is_filled),
             Signal::MiniLost => {
                 self.close_mini();
                 // The desktop starts its X server again.
@@ -163,6 +170,7 @@ impl App {
             if let Some(view) = self.desktop.late.take() {
                 self.screen.update(view);
             }
+            self.show_panel();
             if let Err(error) = self.window.show() {
                 eprintln!("tools-slint: {error}");
             }

@@ -89,6 +89,13 @@ export global Options {
     in property <bool> mini-above;
     in property <string> mini-note;
     in property <[MiniPart]> mini-parts;
+    /// The window is a panel at one side of the screen.
+    in property <bool> panel;
+    in property <bool> panel-right: true;
+    in property <int> panel-width;
+    /// The program has to start again to change it.
+    in property <bool> panel-restarts;
+    in property <string> panel-note;
     /// Shown once in the start page.
     in property <string> notice;
 
@@ -99,5 +106,9 @@ export global Options {
     callback set-mini(bool);
     callback set-mini-above(bool);
     callback set-mini-part(int, bool);
+    callback set-panel(bool);
+    /// Whether it goes to the right, and which width.
+    callback set-panel-place(bool, int);
+    callback close-panel();
     callback dismiss-notice();
 }

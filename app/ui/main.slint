@@ -60,6 +60,7 @@ export component MainWindow inherits Window {
     min-width: 320px;
     min-height: 320px;
     background: Theme.bg;
+    no-frame: Options.panel;
     default-font-size: Theme.font;
 
     property <bool> narrow: self.width <= 760px;
@@ -157,7 +158,7 @@ export component MainWindow inherits Window {
                                 clicked => { Shell.open-palette(); }
                             }
                         }
-                        VerticalLayout {
+                        if !Options.panel: VerticalLayout {
                             alignment: center;
                             Button {
                                 ghost: true;
@@ -167,6 +168,22 @@ export component MainWindow inherits Window {
                                 description: "Tema " + (Theme.choice == ThemeChoice.system ? "del sistema" : Theme.choice == ThemeChoice.light ? "claro" : "oscuro") + ". Cambiar";
                                 clicked => { Shell.cycle-theme(); }
                             }
+                        }
+                        if Options.panel: Button {
+                            ghost: true;
+                            icon: "window";
+                            width: 38px;
+                            control-height: 40px;
+                            description: "Volver a la ventana normal";
+                            clicked => { Options.set-panel(false); }
+                        }
+                        if Options.panel: Button {
+                            ghost: true;
+                            icon: "close";
+                            width: 38px;
+                            control-height: 40px;
+                            description: "Cerrar";
+                            clicked => { Options.close-panel(); }
                         }
                     }
                     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }

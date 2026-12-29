@@ -12,6 +12,13 @@ pub enum Signal {
     Quit,
     /// Show or close the small window.
     ToggleMini,
+    /// Make the window a panel, or a normal one again.
+    TogglePanel,
+    /// The screens or the bars of the desktop are others.
+    Screens,
+    /// Something fills the screen of the panel, or does not any more.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Filled(bool),
     /// The desktop closed the small window by itself.
     #[cfg_attr(windows, allow(dead_code))]
     MiniLost,

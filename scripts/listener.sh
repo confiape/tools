@@ -1,7 +1,8 @@
 #!/bin/bash
 # Makes target/listener/tools-listener-VERSION-x86_64-SYSTEM.tar.gz, the program that translates the sound of the
 # computer. Usage: scripts/listener.sh [test]. On Linux it needs Docker, and the Rust of this computer. On Windows,
-# in Git Bash: the tools of Microsoft for C++, CMake, LLVM and the SDK of Vulkan, and CARGO_TARGET_DIR with a short
+# in Git Bash: the tools of Microsoft for C++, CMake, LLVM and the SDK of Vulkan 1.4.313 (1.4.370 rejects the shaders
+# of this whisper.cpp), and CARGO_TARGET_DIR with a short
 # path, such as C:/t, because some of the files have very long names.
 set -euo pipefail
 cd "$(dirname "$0")/.."

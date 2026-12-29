@@ -72,7 +72,7 @@ export component SettingsPage inherits VerticalLayout {
         for part[i] in Options.mini-parts: Check { text: part.name; description: "Miniventana: " + part.name; checked: part.shown; toggled(on) => { Options.set-mini-part(i, on); } }
     }
     if Options.is-desktop: Setting {
-        hint: "La ventana se queda pegada a un lado de la pantalla, de arriba abajo, y las demás se acomodan junto a ella."
+        hint: "La ventana se queda pegada a un lado de la pantalla, de arriba abajo, y las demás se acomodan junto a ella. Abajo muestra el estado del equipo, y para eso pregunta la IP pública a ipify.org, como la miniventana. Se puede quitar."
             + (Options.panel-restarts ? " Al ponerlo o quitarlo, Tools se abre de nuevo: se detiene lo que esté haciendo y se pierde lo que hayas escrito." : "");
         note: Options.panel-note;
         failed: true;
@@ -96,6 +96,17 @@ export component SettingsPage inherits VerticalLayout {
             selected: Options.panel-width;
             chosen(i) => { Options.set-panel-place(Options.panel-right, i); }
         }
+    }
+    if Options.is-desktop && Options.panel: Setting {
+        hint: "Lo mismo que en la miniventana, y lo que elijas vale para los dos. Sin la IP pública no se conecta a nada por su cuenta.";
+        Check { text: "Estado del equipo en el panel"; checked: Options.panel-status; toggled(on) => { Options.set-panel-status(on); } }
+    }
+    // The small window has them above.
+    if Options.is-desktop && Options.panel && Options.panel-status && !Options.mini: FlexboxLayout {
+        spacing-horizontal: 16px;
+        spacing-vertical: 2px;
+        alignment: start;
+        for part[i] in Options.mini-parts: Check { text: part.name; description: "Panel: " + part.name; checked: part.shown; toggled(on) => { Options.set-mini-part(i, on); } }
     }
     if Options.is-desktop: Setting {
         hint: "Al iniciar tu sesión, Tools empieza oculta en la bandeja, o solo con la miniventana si la usas. El panel fijo sí aparece. Si no hay bandeja ni miniventana, muestra la ventana.";

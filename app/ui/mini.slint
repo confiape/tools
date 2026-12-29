@@ -34,6 +34,8 @@ export global Mini {
 component Line inherits Rectangle {
     in property <MiniLine> data;
     in property <bool> copied;
+    /// The width of how full it is.
+    in property <length> gauge: 22px;
     callback copy();
     height: max(20px, row.preferred-height);
     row := HorizontalLayout {
@@ -43,7 +45,8 @@ component Line inherits Rectangle {
         Text { width: 62px; text: root.data.label; color: Theme.muted; font-size: 12px; vertical-alignment: center; overflow: elide; }
         Text {
             horizontal-stretch: 1;
-            width: 132px;
+            min-width: 0px;
+            preferred-width: 0px;
             text: root.data.value;
             color: Theme.text;
             font-size: 12px;
@@ -52,7 +55,7 @@ component Line inherits Rectangle {
             wrap: char-wrap;
         }
         Rectangle {
-            width: 22px;
+            width: root.data.part >= 0 ? root.gauge : 22px;
             if root.data.copyable: Button {
                 y: (parent.height - self.height) / 2;
                 width: 22px;
@@ -82,6 +85,35 @@ component Line inherits Rectangle {
             }
         }
     }
+}
+
+component CoverButton inherits Button {
+    ghost: true;
+    width: 26px;
+    control-height: 24px;
+    icon: Mini.covered ? "covered" : "eye";
+    ink: Mini.covered ? Theme.accent : Theme.muted;
+    description: Mini.covered ? "Mostrar las IP" : "Ocultar las IP";
+    clicked => { Mini.cover(!Mini.covered); }
+}
+
+/// The same, below in the panel.
+export component PanelStatus inherits Rectangle {
+    background: Theme.surface;
+    VerticalLayout {
+        padding: 6px;
+        padding-top: 5px;
+        padding-bottom: 8px;
+        spacing: 1px;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 4px;
+            Text { horizontal-stretch: 1; min-width: 0px; text: Mini.name; color: Theme.text; font-size: 12px; font-weight: 600; vertical-alignment: center; overflow: elide; }
+            CoverButton { }
+        }
+        for line[i] in Mini.lines: Line { data: line; gauge: 88px; copied: Mini.copied == i; copy => { Mini.copy(i); } }
+    }
+    Rectangle { y: 0px; height: 1px; background: Theme.line; }
 }
 
 export component MiniWindow inherits Window {
@@ -120,15 +152,7 @@ export component MiniWindow inherits Window {
                 padding-right: 3px;
                 spacing: 1px;
                 Text { horizontal-stretch: 1; min-width: 0px; text: Mini.name; color: Theme.text; font-size: 12px; font-weight: 600; vertical-alignment: center; overflow: elide; }
-                Button {
-                    ghost: true;
-                    width: 26px;
-                    control-height: 24px;
-                    icon: Mini.covered ? "covered" : "eye";
-                    ink: Mini.covered ? Theme.accent : Theme.muted;
-                    description: Mini.covered ? "Mostrar las IP" : "Ocultar las IP";
-                    clicked => { Mini.cover(!Mini.covered); }
-                }
+                CoverButton { }
                 Button { ghost: true; width: 26px; control-height: 24px; icon: "window"; ink: Theme.muted; description: "Abrir Tools"; clicked => { Mini.open(); } }
                 Button { ghost: true; width: 26px; control-height: 24px; icon: "close"; ink: Theme.muted; description: "Cerrar la miniventana"; clicked => { Mini.close(); } }
             }

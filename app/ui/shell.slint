@@ -96,6 +96,8 @@ export global Options {
     /// The program has to start again to change it.
     in property <bool> panel-restarts;
     in property <string> panel-note;
+    /// The state of the computer is below in it.
+    in property <bool> panel-status;
     /// Shown once in the start page.
     in property <string> notice;
 
@@ -109,6 +111,7 @@ export global Options {
     callback set-panel(bool);
     /// Whether it goes to the right, and which width.
     callback set-panel-place(bool, int);
+    callback set-panel-status(bool);
     callback close-panel();
     callback dismiss-notice();
 }

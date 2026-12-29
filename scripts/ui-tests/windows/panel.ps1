@@ -62,6 +62,16 @@ function Click-At([int] $X, [int] $Y) {
   [Windows.Forms.Cursor]::Position = New-Object Drawing.Point $X, $Y; Start-Sleep -Milliseconds 200
   [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 400
 }
+# What is out of sight is not published, and little of the page fits in the panel.
+function Choose-Node([string] $Name) {
+  $panel = [Place]::Of((Get-Panel))
+  [Windows.Forms.Cursor]::Position = New-Object Drawing.Point ([int] (($panel.Left + $panel.Right) / 2)), ([int] ($panel.Top + ($panel.Bottom - $panel.Top) / 3))
+  foreach ($turn in (@(4294967176) * 25 + @(120) * 50)) {
+    if (@(Get-Nodes | Where-Object { $_.Name -eq $Name -and $_.Type -ne 'Text' }).Count) { break }
+    [Native]::mouse_event(0x800, 0, 0, [uint32] $turn, [UIntPtr]::Zero); Start-Sleep -Milliseconds 120
+  }
+  Press-Node $Name
+}
 
 Remove-Item $settings -ErrorAction SilentlyContinue
 $Free = [Place]::Work(); $Scale = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero).DpiX / 96
@@ -77,12 +87,12 @@ Set-Root
 Check 'the maximized window ends where it starts' (Soon { Test-Other })
 Save-Screen 'right'
 "      $(Get-State)"
-Press-Node 'Izquierda'
+Choose-Node 'Izquierda'
 Check 'it goes to the left' (Soon { (Test-Beside 400 $false) -and (Test-Other) })
 Save-Screen 'left'
-Press-Node '480'
+Choose-Node '480'
 Check 'it can be wider' (Soon { (Test-Beside 480 $false) -and (Test-Other) })
-Press-Node 'Derecha'; Press-Node '400'
+Choose-Node 'Derecha'; Choose-Node '400'
 Check 'and it comes back to the right' (Soon { (Test-Beside 400) -and (Test-Other) })
 Start-Sleep 2
 Check 'without complaints' ((Get-Text) -notmatch 'no le reserva')
@@ -124,7 +134,7 @@ New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
 Set-Content $settings "panel=on`npanel-side=left" -Encoding ASCII
 Start-App
 Check 'it starts as a panel, where it was' (Soon { (Test-Beside 400 $false) -and (Test-Other) })
-Check 'with the state of the computer below' (Soon { (Find-Node 'CPU') -and (Find-Node 'RAM') -and (Find-Node 'Medir la velocidad de internet') })
+Check 'with the state of the computer below' (Wait-Text 'CPU \| \d+ % \| RAM \| .* \| Internet \| sin medir')
 Save-Screen 'status'
 Press-Node 'Cerrar'
 Check 'closing it ends the program and gives the space back' ((Soon { $App.HasExited }) -and (Soon { "$([Place]::Work())" -eq "$Free" }))

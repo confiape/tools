@@ -132,6 +132,22 @@ fn agent(request: &Request) -> Agent {
 /// Sends the request and reads up to `limit` bytes of the body. `progress`
 /// gets how many have come. When it is stopped, the connection closes at once.
 pub fn send(request: &Request, limit: usize, stop: &Stop, progress: &dyn Fn(usize)) -> Result<Response> {
+    let mut body = Vec::new();
+    let response = receive(request, stop, &mut |data| {
+        let room = limit - body.len();
+        body.extend_from_slice(&data[..data.len().min(room)]);
+        if data.len() > room {
+            return false;
+        }
+        progress(body.len());
+        true
+    })?;
+    Ok(Response { body, ..response })
+}
+
+/// Sends the request and gives the body to `take` as it comes, until it says that it is enough.
+/// The response has no body: nothing is kept.
+pub fn receive(request: &Request, stop: &Stop, take: &mut dyn FnMut(&[u8]) -> bool) -> Result<Response> {
     let mut url = request.url.clone();
     url.set_fragment(None);
     let mut builder = ureq::http::Request::builder().method(request.method.as_str()).uri(url.as_str());
@@ -161,7 +177,6 @@ pub fn send(request: &Request, limit: usize, stop: &Stop, progress: &dyn Fn(usiz
     let mut response = sent.map_err(|error| if stop.is_set() { Error::new("Cancelado") } else { explain(&error, request) })?;
     let first = start.elapsed();
 
-    let mut body = Vec::new();
     let mut cut = None;
     let mut buffer = vec![0; 64 * 1024];
     let last_url = response.get_uri().to_string();
@@ -169,14 +184,11 @@ pub fn send(request: &Request, limit: usize, stop: &Stop, progress: &dyn Fn(usiz
     loop {
         match reader.read(&mut buffer) {
             Ok(0) => break,
-            Ok(count) if body.len() + count > limit => {
-                body.extend_from_slice(&buffer[..limit - body.len()]);
-                cut = Some(Cut::Limit);
-                break;
-            }
             Ok(count) => {
-                body.extend_from_slice(&buffer[..count]);
-                progress(body.len());
+                if !take(&buffer[..count]) {
+                    cut = Some(Cut::Limit);
+                    break;
+                }
             }
             Err(error) if error.kind() == ErrorKind::Interrupted => {}
             Err(_) if stop.is_set() => break,
@@ -195,7 +207,7 @@ pub fn send(request: &Request, limit: usize, stop: &Stop, progress: &dyn Fn(usiz
         ureq::http::Version::HTTP_10 => "HTTP/1.0",
         _ => "HTTP/1.1",
     };
-    Ok(Response { status: response.status().as_u16(), version, url: last_url, headers, body, cut, first, total: start.elapsed() })
+    Ok(Response { status: response.status().as_u16(), version, url: last_url, headers, body: Vec::new(), cut, first, total: start.elapsed() })
 }
 
 fn is_timeout(error: &std::io::Error) -> bool {

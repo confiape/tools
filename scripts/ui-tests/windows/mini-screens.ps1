@@ -63,7 +63,7 @@ function Test-Look([string] $What, $Screen) {
   $script:Root = $Automation::FromHandle((Get-Mini)); $nodes = @(Get-Nodes); $names = ($nodes | ForEach-Object Name) -join ' | '
   $out = @($nodes | Where-Object { $_.Name -and ($_.Box.Left -lt $place.X - 1 -or $_.Box.Top -lt $place.Y - 1 -or $_.Box.Right -gt $place.Right + 1 -or $_.Box.Bottom -gt $place.Bottom + 1) })
   $low = ($nodes | Where-Object { $_.Type -eq 'Text' } | ForEach-Object { $_.Box.Bottom } | Measure-Object -Maximum).Maximum; $under = ($place.Bottom - $low) / $scale
-  Check "${What}: complete, $([math]::Round($under, 1)) under the last line" ($names -match 'CPU.*RAM.*Red.*Disco.*Encendido' -and !$out.Count -and $under -ge 3 -and $under -le 14)
+  Check "${What}: complete, $([math]::Round($under, 1)) under the last line" ($names -match 'CPU.*RAM.*Disco.*Internet' -and !$out.Count -and $under -ge 3 -and $under -le 14)
   if ($out.Count) { "     out: $(($out | ForEach-Object { "$($_.Name) $($_.Box)" }) -join '; ')" }
 }
 # With the mouse, from its name to a point of a monitor.

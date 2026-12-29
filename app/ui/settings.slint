@@ -60,7 +60,7 @@ export component SettingsPage inherits VerticalLayout {
         Check { text: "Seguir en la bandeja al cerrar"; checked: Options.tray; toggled(on) => { Options.set-tray(on); } }
     }
     if Options.is-desktop: Setting {
-        hint: "Una ventana pequeña en una esquina con la red y el estado del equipo. Arrástrala a donde quieras. La IP pública se pregunta a ipify.org al abrirla, al cambiar de red y cada media hora; si la quitas, no se conecta a nada.";
+        hint: "Una ventana pequeña en una esquina con la red y el estado del equipo. Arrástrala a donde quieras. La IP pública se pregunta a ipify.org al abrirla, al cambiar de red y cada media hora; si la quitas, no se conecta a nada por su cuenta. La velocidad de internet se mide solo al pulsar su botón: descarga hasta 90 MB de speed.cloudflare.com, de Cloudflare, que recibe tu IP pública.";
         note: Options.mini ? Options.mini-note : "";
         Check { text: "Miniventana de estado"; checked: Options.mini; toggled(on) => { Options.set-mini(on); } }
     }

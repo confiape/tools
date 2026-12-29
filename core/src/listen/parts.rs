@@ -35,17 +35,33 @@ pub struct Parts {
 }
 
 pub const VERSION: &str = "0.1.0";
-const PROGRAM: &str = "tools-listener";
+const PROGRAM: &str = if cfg!(windows) { "tools-listener.exe" } else { "tools-listener" };
 
-/// Each file is of one revision that cannot change.
-pub const PARTS: Parts = Parts {
-    engine: Part {
+#[cfg(not(windows))]
+const ENGINE: (Part, u64) = (
+    Part {
         file: "tools-listener-0.1.0.tar.gz",
         url: "https://github.com/confiape/tools/releases/download/listener-v0.1.0/tools-listener-0.1.0-x86_64-linux.tar.gz",
         size: 9_852_611,
         sha256: "47151e66bc299623180fc5d0aac4aa4ba29555f901e1c095a74b7e873003f87c",
     },
-    installed: 32_085_192,
+    32_085_192,
+);
+#[cfg(windows)]
+const ENGINE: (Part, u64) = (
+    Part {
+        file: "tools-listener-0.1.0.tar.gz",
+        url: "https://github.com/confiape/tools/releases/download/listener-v0.1.0/tools-listener-0.1.0-x86_64-windows.tar.gz",
+        size: 17_910_793,
+        sha256: "3d01c84c33a1722808237c6249923e1c601ddf076676fa12668d5d978af34f11",
+    },
+    59_681_792,
+);
+
+/// Each file is of one revision that cannot change.
+pub const PARTS: Parts = Parts {
+    engine: ENGINE.0,
+    installed: ENGINE.1,
     speech: [
         Part {
             file: "ggml-large-v3-turbo-q5_0.bin",

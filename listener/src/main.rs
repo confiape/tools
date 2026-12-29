@@ -23,7 +23,7 @@ Usage: tools-listener --probe
   --voice    model of Silero for whisper.cpp, which finds where someone speaks
   --translator  Opus-MT for CTranslate2
   --cpu      does not use the graphics card
-  --device   another source of sound of PulseAudio
+  --device   another source of sound of PulseAudio, or the identifier of an output of Windows
   --file     raw sound instead of the one of the computer: 16 kHz, mono, 16 bits. For tests";
 
 #[derive(Default)]
@@ -69,8 +69,13 @@ fn leave(code: i32) -> ! {
     unsafe {
         libc::_exit(code)
     }
-    #[cfg(not(unix))]
-    std::process::exit(code)
+    #[cfg(windows)]
+    // SAFETY: it only ends the process.
+    unsafe {
+        use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+        let _ = TerminateProcess(GetCurrentProcess(), code as u32);
+        unreachable!()
+    }
 }
 
 fn parse() -> Option<Options> {
@@ -104,6 +109,17 @@ fn main() {
     unsafe {
         libc::prctl(libc::PR_SET_DUMPABLE, 0)
     };
+    #[cfg(windows)]
+    // SAFETY: they only change settings of this process.
+    unsafe {
+        use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SetErrorMode};
+        unsafe extern "C" {
+            fn _set_abort_behavior(flags: u32, mask: u32) -> u32;
+        }
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        // Neither the message nor the report of an abort of C++.
+        _set_abort_behavior(0, 0b11);
+    }
     // They go nowhere: without this, whisper.cpp writes a lot.
     whisper_rs::install_logging_hooks();
     if std::env::args().skip(1).eq(["--probe"]) {

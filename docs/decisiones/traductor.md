@@ -18,11 +18,15 @@
   programa original guardaba siempre.
 - **Lo más nuevo va arriba**, para leer sin mover la página. Se ven 200 frases; al copiar y guardar van todas.
 - **Los modelos se descargan por partes de 16 MB**, y lo descargado se conserva al cancelar: con una red lenta tardan mucho.
+- **En Windows se oye con WASAPI**, en modo «loopback»: toma la mezcla de la salida, sin un controlador ni permisos. Cada segundo mira si el
+  usuario eligió otra salida, y pasa a esa. Si no suena nada no llega sonido, y las frases se cierran por el tiempo.
+- **Vulkan se carga a mano** si el sistema lo tiene, para que el motor también arranque sin él. En Windows lleva dentro la biblioteca de C.
 - **Fuera**: Android, donde cada app decide si se la puede oír, y WSL, que no oye lo que suena en Windows.
 
 ## Publicar otra versión del motor
 
-1. Cambia la versión en `listener/Cargo.toml` y pasa `scripts/listener.sh test` y `scripts/listener.sh`. Necesita Docker.
-2. Publica el `.tar.gz` de `target/listener/` en GitHub con la etiqueta `listener-vVERSIÓN`. No reemplaces el de una versión publicada: las
+1. Cambia la versión en `listener/Cargo.toml` y pasa `scripts/listener.sh test` y `scripts/listener.sh`, en Linux y en Windows. El script dice qué necesita en cada uno.
+2. Publica los `.tar.gz` de `target/listener/` en GitHub con la etiqueta `listener-vVERSIÓN`. No reemplaces los de una versión publicada: las
    apps que ya existen comprueban su suma.
-3. Cambia a la vez `VERSION`, la dirección, los dos tamaños y la suma en `core/src/listen/parts.rs`, y pasa `scripts/ui-tests/linux/listener.py`.
+3. Cambia a la vez `VERSION`, la dirección, los dos tamaños y la suma en `core/src/listen/parts.rs`, y pasa
+   `scripts/ui-tests/linux/listener.py` y `scripts/ui-tests/windows/listener.ps1`.

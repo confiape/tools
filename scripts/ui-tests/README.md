@@ -169,6 +169,9 @@ Si se lanza como administrador, se vuelve a iniciar sin esos permisos, y la app 
 desde el Explorador. Lo comprueba en la app antes de empezar. El trabajo `drag` de `.github/workflows/windows.yml` la ejecuta en los
 pull requests que cambian el código o esa prueba: la sesión de `windows-latest` tiene escritorio, de 1024 × 768, y deja mover el ratón y arrastrar.
 
+`listener.ps1` prueba «Traducir lo que suena» con el motor real y una grabación en inglés: necesita una salida de sonido, y que no suene nada
+más. Lo que falte lo descarga.
+
 `mini-screens.ps1` prueba la miniventana en tres pantallas, a 100, 125 y 150 %: tamaño, arrastrarla de una a otra, abrirla otra vez y
 quitar la pantalla donde está. `screens.ps1` agrega dos pantallas virtuales con un driver firmado y lo deja instalado, así que **solo se
 lanza como administrador en un equipo que se tira después**, nunca en el de alguien:

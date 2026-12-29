@@ -12,7 +12,7 @@ pub mod files;
 pub mod fuzzy;
 pub mod js;
 pub mod json;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 pub mod listen;
 pub mod media;
 pub mod net;

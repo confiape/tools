@@ -28,7 +28,7 @@ pub mod json_pretty;
 pub mod jsonpath;
 pub mod k8s_secret;
 pub mod lines;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 pub mod listener;
 pub mod markdown;
 pub mod markdown_table;

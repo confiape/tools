@@ -1,7 +1,7 @@
 export enum Kind {
     panel, field, input, query, segmented, check, select, button, save, error, success, warnings,
     note, status, heading, table, file-drop, image, page, progress, details, bullets, diff, markdown,
-    grid, clocks, month, big-time, copy, paste,
+    grid, sheet, clocks, month, big-time, copy, paste,
 }
 
 export enum Tone { normal, muted, accent, danger, warning }
@@ -14,6 +14,7 @@ export struct CellData {
     tone: Tone,
     mono: bool,
     bold: bool,
+    is-right: bool,
     copy: bool,
     /// Only the button that copies, without the text.
     only-copy: bool,

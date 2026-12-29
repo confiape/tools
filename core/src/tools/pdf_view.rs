@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::error::Error;
 use crate::files::pdf::{Shown, Task};
-use crate::files::work::Work;
+use crate::files::work::{Source, Work};
 use crate::files::{Found, Task as Any};
 use crate::tools::file_panel::{Accepts, Files, PDF, number};
 use crate::ui::{Event, Ui};
@@ -18,8 +18,8 @@ const REFRESH: Duration = Duration::from_millis(30);
 /// A page with a width in pixels.
 type Wanted = (usize, u32);
 
-struct State {
-    files: Files,
+/// The pages of a PDF, which can be one that another tool made.
+pub struct Viewer {
     /// Known after the first page.
     pages: Option<usize>,
     page: usize,
@@ -37,21 +37,21 @@ struct State {
     turns: u32,
 }
 
-impl Default for State {
+impl Default for Viewer {
     fn default() -> Self {
-        Self { files: Files::default(), pages: None, page: 0, zoom: FIT, width: None, shown: None, next: None, failed: None, work: None, working_on: (0, 0), turns: 0 }
+        Self { pages: None, page: 0, zoom: FIT, width: None, shown: None, next: None, failed: None, work: None, working_on: (0, 0), turns: 0 }
     }
 }
 
-impl State {
+impl Viewer {
     fn wanted(&self) -> Option<Wanted> {
         Some((self.page, (u64::from(self.width?) * u64::from(ZOOMS[self.zoom]) / 100) as u32))
     }
 
     /// Starts again with another file. The frame is the same.
-    fn restart(&mut self) {
-        let files = std::mem::take(&mut self.files);
-        *self = Self { files, width: self.width, turns: self.turns + 1, ..Self::default() };
+    pub fn restart(&mut self, ui: &mut Ui) {
+        *self = Self { width: self.width, turns: self.turns + 1, ..Self::default() };
+        ui.set_text("page", "1");
     }
 
     fn go(&mut self, ui: &mut Ui, page: usize) {
@@ -60,10 +60,6 @@ impl State {
     }
 
     fn apply(&mut self, ui: &mut Ui) {
-        if self.files.update(ui, ONE) {
-            self.restart();
-            ui.set_text("page", "1");
-        }
         if let Some(&Event::Width(width)) = ui.event_of("view") {
             self.width = Some(width.max(1));
         }
@@ -89,7 +85,7 @@ impl State {
     }
 
     /// Keeps what ended, and starts what is missing: first the page that is wanted, and then the one after it.
-    fn draw(&mut self, ui: &mut Ui) {
+    fn draw(&mut self, ui: &mut Ui, file: Option<&Source>) {
         if let Some(result) = Work::take_result(&mut self.work) {
             let result = result.and_then(|outcome| outcome.items.into_iter().next().unwrap_or_else(|| Err("No se pudo dibujar la página".into())));
             let result = match result {
@@ -99,7 +95,7 @@ impl State {
             };
             self.next = Some((self.working_on, result));
         }
-        let (Some(wanted), Some(file)) = (self.wanted(), self.files.list.first().cloned()) else {
+        let (Some(wanted), Some(file)) = (self.wanted(), file.cloned()) else {
             self.work = None;
             return;
         };
@@ -167,44 +163,59 @@ impl State {
             ui.note(&error.message);
         }
     }
-}
 
-pub fn show(ui: &mut Ui) {
-    let mut state: State = ui.state();
-    state.apply(ui);
-    state.draw(ui);
-    state.files.show(ui, ONE, false, &|_| None);
-    if !state.files.list.is_empty() {
-        if let Some(pages) = state.pages {
-            state.show_controls(ui, pages);
+    /// Applies the last event and shows the controls and the page. Without a file, only forgets the work.
+    pub fn show(&mut self, ui: &mut Ui, file: Option<&Source>) {
+        self.apply(ui);
+        self.draw(ui, file);
+        if file.is_none() {
+            return;
         }
-        if let Some((_, error)) = &state.failed
-            && state.shown.is_none()
+        if let Some(pages) = self.pages {
+            self.show_controls(ui, pages);
+        }
+        if let Some((_, error)) = &self.failed
+            && self.shown.is_none()
         {
             ui.error(&Error::new(error.clone()), "");
         }
         // Without any page there is nothing to go back to.
-        if state.failed.is_none() || state.pages.is_some() {
-            let is_other = state.shown.as_ref().is_none_or(|((page, _), _)| *page != state.page);
-            let is_waiting = is_other && state.wanted().is_none_or(|wanted| !state.has_failed(wanted));
-            let label = match (&state.shown, state.pages) {
+        if self.failed.is_none() || self.pages.is_some() {
+            let is_other = self.shown.as_ref().is_none_or(|((page, _), _)| *page != self.page);
+            let is_waiting = is_other && self.wanted().is_none_or(|wanted| !self.has_failed(wanted));
+            let label = match (&self.shown, self.pages) {
                 (Some(((page, _), _)), Some(pages)) => format!("Página {} de {pages}", page + 1),
                 _ => "Página".into(),
             };
-            let png = state.shown.as_ref().map(|(_, shown)| shown.png.clone());
-            let zoom = ZOOMS[state.zoom] as f32 / 100.0;
-            ui.page("view", &label, png, zoom, state.turns).message = if is_waiting { "Dibujando la página…".into() } else { String::new() };
+            let png = self.shown.as_ref().map(|(_, shown)| shown.png.clone());
+            let zoom = ZOOMS[self.zoom] as f32 / 100.0;
+            ui.page("view", &label, png, zoom, self.turns).message = if is_waiting { "Dibujando la página…".into() } else { String::new() };
             // There the page has no frame of its own, so the other buttons are out of sight at its end.
             if cfg!(target_os = "android")
-                && let Some(pages) = state.pages
+                && let Some(pages) = self.pages
             {
                 ui.flow(|ui| {
-                    ui.button("previous:below", "Página anterior", "").disabled(state.page == 0);
-                    ui.button("next:below", "Página siguiente", "").disabled(state.page + 1 >= pages);
+                    ui.button("previous:below", "Página anterior", "").disabled(self.page == 0);
+                    ui.button("next:below", "Página siguiente", "").disabled(self.page + 1 >= pages);
                 });
             }
         }
     }
+}
+
+#[derive(Default)]
+struct State {
+    files: Files,
+    viewer: Viewer,
+}
+
+pub fn show(ui: &mut Ui) {
+    let mut state: State = ui.state();
+    if state.files.update(ui, ONE) {
+        state.viewer.restart(ui);
+    }
+    state.files.show(ui, ONE, false, &|_| None);
+    state.viewer.show(ui, state.files.list.first());
     ui.keep(state);
 }
 

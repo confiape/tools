@@ -12,7 +12,7 @@ use crate::encoding::{from_base64, printable_text};
 use crate::files::names;
 use crate::tools::csv_json::{detect_delimiter, parse_csv};
 use crate::tools::data_convert::{self, Format};
-use crate::tools::file_panel::{IMAGES, IMAGES_AND_SVG};
+use crate::tools::file_panel::{IMAGES, IMAGES_AND_SVG, OFFICE, SHEETS};
 use crate::tools::media_files::{AUDIO, CUTTABLE, VIDEO};
 use crate::tools::{cidr, curl_code, docker_compose, markup_format, video_download, yaml_validate};
 use crate::ui::{Event, Picked};
@@ -126,6 +126,16 @@ pub fn shared_files(names: &[&str], content: Option<&str>) -> Vec<Fit> {
         } else {
             fits.push(Fit::files("pdf-merge", "varios PDF", &[]));
         }
+    } else if is_single && all(SHEETS) {
+        fits.push(Fit::files("sheet-view", "un Excel", &[]));
+        if all(OFFICE) {
+            fits.push(Fit::files("office-pdf", "un Excel", &[]));
+        }
+    } else if all(OFFICE) {
+        if is_single {
+            fits.push(Fit::files("word-view", "un Word", &[]));
+        }
+        fits.push(Fit::files("office-pdf", if is_single { "un Word" } else { "archivos de Office" }, &[]));
     } else if all(IMAGES_AND_SVG) {
         let what = if is_single { "una imagen" } else { "varias imágenes" };
         fits.push(Fit::files("image-convert", what, &[]));
@@ -806,7 +816,10 @@ mod tests {
         assert_eq!(of(&["a.mp4", "b.mp3"], None), ["audio-extract", "archive", "send-files"]);
         assert_eq!(of(&["a.ts"], Some("let a = 1;")), ["archive", "send-files"]);
         assert_eq!(of(&["a.zip"], None), ["archive", "send-files"]);
-        assert_eq!(of(&["a.docx"], None), ["archive", "send-files"]);
+        assert_eq!(of(&["a.docx"], None), ["word-view", "office-pdf", "send-files"]);
+        assert_eq!(of(&["a.XLSX"], None), ["sheet-view", "office-pdf", "send-files"]);
+        assert_eq!(of(&["a.xlsm"], None), ["sheet-view", "send-files"]);
+        assert_eq!(of(&["a.xlsx", "b.docx"], None), ["office-pdf", "archive", "send-files"]);
         assert_eq!(of(&["a.pdf", "b.txt"], None), ["archive", "send-files"]);
         assert_eq!(of(&["a.json"], Some("{\"a\": 1}"))[0], "json-pretty");
         assert_eq!(of(&["a.json"], Some("{\"a\": "))[0], "json-pretty");
@@ -815,7 +828,7 @@ mod tests {
         assert_eq!(of(&[], None), ["archive", "send-files"]);
         assert!(may_be_text("a.json", "application/octet-stream") && may_be_text("LEEME", "") && !may_be_text("a", "image/png") && !may_be_text("a.pdf", ""));
         // Both sides take the files.
-        for names in [&["a.pdf"][..], &["a.pdf", "b.pdf"], &["a.jpg"], &["a.mp4"], &["a.zip"], &["a.bin"]] {
+        for names in [&["a.pdf"][..], &["a.pdf", "b.pdf"], &["a.jpg"], &["a.mp4"], &["a.zip"], &["a.xlsx"], &["a.docx"], &["a.bin"]] {
             for fit in shared_files(names, None) {
                 let mut driver = Driver::new(registry::find(fit.tool).unwrap().show);
                 for (id, event) in fit.events(Content::Files(Vec::new())) {
